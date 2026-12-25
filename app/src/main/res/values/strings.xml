@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sahl Weather</string>
+    <string name="union_short_label">Weather</string>
+    <string name="widget_weather_label">Sahl Weather</string>
+
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="refresh">Refresh</string>
+    <string name="settings">Settings</string>
+    <string name="search">Search</string>
+    <string name="add">Add</string>
+    <string name="today">Today</string>
+    <string name="now">Now</string>
+    <string name="loading">Updating forecast…</string>
+    <string name="offline_cached">Offline · showing cached forecast</string>
+    <string name="updated_at">Updated %1$s</string>
+    <string name="no_data">No forecast yet. Pull down or tap refresh.</string>
+    <string name="current_location">Current location</string>
+    <string name="location_unavailable">Location unavailable</string>
+    <string name="location_permission_hint">Allow location access to detect your city automatically.</string>
+    <string name="allow_location">Enable GPS</string>
+
+    <string name="feels_like">Feels like %1$s</string>
+    <string name="hi_lo">H %1$s  ·  L %2$s</string>
+    <string name="high_short">H</string>
+    <string name="low_short">L</string>
+    <string name="humidity">Humidity</string>
+    <string name="wind">Wind</string>
+    <string name="uv_index">UV Index</string>
+    <string name="visibility">Visibility</string>
+    <string name="sunrise">Sunrise</string>
+    <string name="sunset">Sunset</string>
+    <string name="km_unit">km</string>
+    <string name="kmh_unit">km/h</string>
+    <string name="ms_unit">m/s</string>
+    <string name="ug_m3">µg/m³</string>
+
+    <string name="uv_low">Low</string>
+    <string name="uv_moderate">Moderate</string>
+    <string name="uv_high">High</string>
+    <string name="uv_very_high">Very high</string>
+    <string name="uv_extreme">Extreme</string>
+
+    <string name="hourly_forecast">Next 24 Hours</string>
+    <string name="daily_forecast">7-Day Forecast</string>
+    <string name="air_quality_title">Dust &amp; Air Quality</string>
+    <string name="aqi_eu_label">EU AQI</string>
+    <string name="aqi_us_label">US AQI</string>
+    <string name="pm10_label">PM10</string>
+    <string name="pm25_label">PM2.5</string>
+    <string name="dust_label">Dust</string>
+    <string name="aqi_good">Good</string>
+    <string name="aqi_fair">Fair</string>
+    <string name="aqi_moderate">Moderate</string>
+    <string name="aqi_poor">Poor</string>
+    <string name="aqi_very_poor">Very poor</string>
+    <string name="aqi_hazardous">Hazardous</string>
+    <string name="dust_advisory_low">Clear air with minimal airborne dust.</string>
+    <string name="dust_advisory_moderate">Light haze or dust present; sensitive individuals should take care.</string>
+    <string name="dust_advisory_high">Elevated dust levels; consider limiting prolonged outdoor activity.</string>
+    <string name="dust_advisory_severe">Heavy dust storm conditions; keep windows closed and wear a mask outdoors.</string>
+
+    <string name="cities_title">Cities</string>
+    <string name="search_city_hint">Search city in English or Arabic…</string>
+    <string name="search_results">Results</string>
+    <string name="saved_cities">Saved cities</string>
+    <string name="no_results">No matching cities found.</string>
+    <string name="city_added">Added %1$s</string>
+    <string name="city_exists">City already saved</string>
+    <string name="use_gps_city">Auto-detect current location</string>
+    <string name="search_error">Could not search cities. Check your connection.</string>
+    <string name="fetch_error">Could not refresh weather data.</string>
+
+    <string name="temp_unit">Temperature unit</string>
+    <string name="wind_unit">Wind speed unit</string>
+    <string name="numeral_style">Numerals</string>
+    <string name="numerals_western">Western (123)</string>
+    <string name="numerals_arabic">Arabic-Indic (١٢٣)</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System default</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ar">العربية</string>
+    <string name="theme">Appearance</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_dark">Dark emerald</string>
+    <string name="theme_light">Light parchment</string>
+    <string name="auto_updates">Automatic update checks</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="up_to_date">You are on the latest version (%1$s).</string>
+    <string name="update_available">Update available: %1$s</string>
+    <string name="update_open_release">Open release</string>
+    <string name="update_check_failed">Could not check for updates right now.</string>
+    <string name="version_label">Sahl Weather v%1$s · Open-Meteo</string>
+
+    <string name="wx_clear">Clear sky</string>
+    <string name="wx_mainly_clear">Mainly clear</string>
+    <string name="wx_partly_cloudy">Partly cloudy</string>
+    <string name="wx_overcast">Overcast</string>
+    <string name="wx_fog">Foggy</string>
+    <string name="wx_drizzle">Light drizzle</string>
+    <string name="wx_rain_light">Light rain</string>
+    <string name="wx_rain">Rain</string>
+    <string name="wx_rain_heavy">Heavy rain</string>
+    <string name="wx_snow">Snow</string>
+    <string name="wx_showers">Rain showers</string>
+    <string name="wx_storm">Thunderstorm</string>
+    <string name="wx_dust">Dusty</string>
+    <string name="wx_unknown">Weather</string>
+
+    <string name="dir_n">N</string>
+    <string name="dir_ne">NE</string>
+    <string name="dir_e">E</string>
+    <string name="dir_se">SE</string>
+    <string name="dir_s">S</string>
+    <string name="dir_sw">SW</string>
+    <string name="dir_w">W</string>
+    <string name="dir_nw">NW</string>
+</resources>

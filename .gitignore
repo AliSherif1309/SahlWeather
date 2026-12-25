@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+*.p12
+*.apk
+*.idsig
+signing/
+__pycache__/
+*.pyc
+release_local.ps1
+SHA256SUMS.txt
+adi-registration.properties

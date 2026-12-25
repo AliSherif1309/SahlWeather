@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">سهل للطقس</string>
+    <string name="union_short_label">الطقس</string>
+    <string name="widget_weather_label">سهل للطقس</string>
+
+    <string name="ok">حسناً</string>
+    <string name="cancel">إلغاء</string>
+    <string name="close">إغلاق</string>
+    <string name="save">حفظ</string>
+    <string name="delete">حذف</string>
+    <string name="refresh">تحديث</string>
+    <string name="settings">الإعدادات</string>
+    <string name="search">بحث</string>
+    <string name="add">إضافة</string>
+    <string name="today">اليوم</string>
+    <string name="now">الآن</string>
+    <string name="loading">جارٍ تحديث الطقس…</string>
+    <string name="offline_cached">غير متصل · عرض آخر بيانات محفوظة</string>
+    <string name="updated_at">آخر تحديث %1$s</string>
+    <string name="no_data">لا توجد بيانات طقس بعد. اضغط تحديث.</string>
+    <string name="current_location">الموقع الحالي</string>
+    <string name="location_unavailable">الموقع غير متاح</string>
+    <string name="location_permission_hint">اسمح بالوصول للموقع لتحديد مدينتك تلقائياً.</string>
+    <string name="allow_location">تفعيل الموقع</string>
+
+    <string name="feels_like">المحسوسة %1$s</string>
+    <string name="hi_lo">العظمى %1$s  ·  الصغرى %2$s</string>
+    <string name="high_short">ع</string>
+    <string name="low_short">ص</string>
+    <string name="humidity">الرطوبة</string>
+    <string name="wind">الرياح</string>
+    <string name="uv_index">الأشعة فوق البنفسجية</string>
+    <string name="visibility">مدى الرؤية</string>
+    <string name="sunrise">الشروق</string>
+    <string name="sunset">الغروب</string>
+    <string name="km_unit">كم</string>
+    <string name="kmh_unit">كم/س</string>
+    <string name="ms_unit">م/ث</string>
+    <string name="ug_m3">ميكروغرام/م³</string>
+
+    <string name="uv_low">منخفض</string>
+    <string name="uv_moderate">معتدل</string>
+    <string name="uv_high">مرتفع</string>
+    <string name="uv_very_high">مرتفع جداً</string>
+    <string name="uv_extreme">شديد</string>
+
+    <string name="hourly_forecast">توقعات ٢٤ ساعة</string>
+    <string name="daily_forecast">توقعات ٧ أيام</string>
+    <string name="air_quality_title">الغبار وجودة الهواء</string>
+    <string name="aqi_eu_label">مؤشر أوروبا</string>
+    <string name="aqi_us_label">مؤشر أمريكا</string>
+    <string name="pm10_label">PM10</string>
+    <string name="pm25_label">PM2.5</string>
+    <string name="dust_label">الغبار</string>
+    <string name="aqi_good">ممتازة</string>
+    <string name="aqi_fair">جيدة</string>
+    <string name="aqi_moderate">معتدلة</string>
+    <string name="aqi_poor">ضعيفة</string>
+    <string name="aqi_very_poor">سيئة جداً</string>
+    <string name="aqi_hazardous">خطيرة</string>
+    <string name="dust_advisory_low">هواء نقي مع أدنى مستوى من الغبار العالق.</string>
+    <string name="dust_advisory_moderate">غبار خفيف أو عوالق ترابية؛ يُنصح بالحذر لمرضى الحساسية.</string>
+    <string name="dust_advisory_high">مستوى غبار مرتفع؛ يُفضّل تقليل الأنشطة الطويلة في الخارج.</string>
+    <string name="dust_advisory_severe">موجة غبار شديدة؛ أغلق النوافذ وارتدِ كمامة عند الخروج.</string>
+
+    <string name="cities_title">المدن</string>
+    <string name="search_city_hint">ابحث عن مدينة بالعربية أو الإنجليزية…</string>
+    <string name="search_results">نتائج البحث</string>
+    <string name="saved_cities">المدن المحفوظة</string>
+    <string name="no_results">لم يتم العثور على مدن مطابقة.</string>
+    <string name="city_added">تمت إضافة %1$s</string>
+    <string name="city_exists">المدينة مضافة بالفعل</string>
+    <string name="use_gps_city">تحديد الموقع الحالي تلقائياً</string>
+    <string name="search_error">تعذر البحث عن المدن. تحقق من الاتصال.</string>
+    <string name="fetch_error">تعذر تحديث بيانات الطقس.</string>
+
+    <string name="temp_unit">وحدة الحرارة</string>
+    <string name="wind_unit">وحدة سرعة الرياح</string>
+    <string name="numeral_style">الأرقام</string>
+    <string name="numerals_western">غربية (123)</string>
+    <string name="numerals_arabic">عربية هندية (١٢٣)</string>
+    <string name="language">اللغة</string>
+    <string name="lang_system">لغة النظام</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ar">العربية</string>
+    <string name="theme">المظهر</string>
+    <string name="theme_system">حسب النظام</string>
+    <string name="theme_dark">زمردي داكن</string>
+    <string name="theme_light">رق فاتح</string>
+    <string name="auto_updates">فحص التحديثات تلقائياً</string>
+    <string name="check_updates">التحقق من التحديثات</string>
+    <string name="up_to_date">أنت على أحدث إصدار (%1$s).</string>
+    <string name="update_available">تحديث متاح: %1$s</string>
+    <string name="update_open_release">فتح صفحة الإصدار</string>
+    <string name="update_check_failed">تعذر التحقق من التحديثات حالياً.</string>
+    <string name="version_label">سهل للطقس %1$s · Open-Meteo</string>
+
+    <string name="wx_clear">صحو</string>
+    <string name="wx_mainly_clear">صافٍ غالباً</string>
+    <string name="wx_partly_cloudy">غائم جزئياً</string>
+    <string name="wx_overcast">غائم</string>
+    <string name="wx_fog">ضباب</string>
+    <string name="wx_drizzle">رذاذ خفيف</string>
+    <string name="wx_rain_light">مطر خفيف</string>
+    <string name="wx_rain">مطر</string>
+    <string name="wx_rain_heavy">مطر غزير</string>
+    <string name="wx_snow">ثلوج</string>
+    <string name="wx_showers">زخات مطر</string>
+    <string name="wx_storm">عاصفة رعدية</string>
+    <string name="wx_dust">أتربة وغبار</string>
+    <string name="wx_unknown">طقس</string>
+
+    <string name="dir_n">ش</string>
+    <string name="dir_ne">ش ق</string>
+    <string name="dir_e">ق</string>
+    <string name="dir_se">ج ق</string>
+    <string name="dir_s">ج</string>
+    <string name="dir_sw">ج غ</string>
+    <string name="dir_w">غ</string>
+    <string name="dir_nw">ش غ</string>
+</resources>

@@ -126,13 +126,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             val r = SahlUi.dp(this@MainActivity, 22)
-            background = SahlUi.ripple(SahlUi.shape(p.surface, r, SahlUi.dp(this@MainActivity, 1), p.ring), p.gold, r)
+            background = SahlUi.ripple(SahlUi.shape(p.surface, r, SahlUi.dp(this@MainActivity, 1), p.ring), p.green, r)
             setPadding(SahlUi.dp(this@MainActivity, 14), SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 16), SahlUi.dp(this@MainActivity, 8))
             isClickable = true
             isFocusable = true
             setOnClickListener { showCitiesSheet() }
         }
-        gpsIconView = SahlUi.icon(this, R.drawable.ic_location, p.gold, 18).apply {
+        gpsIconView = SahlUi.icon(this, R.drawable.ic_location, p.green, 18).apply {
             (layoutParams as LinearLayout.LayoutParams).marginEnd = SahlUi.dp(this@MainActivity, 8)
         }
         cityTitleView = SahlUi.label(this, "", p, 16.5f, bold = true, color = p.ink).apply {
@@ -144,7 +144,7 @@ class MainActivity : Activity() {
 
         topBar.addView(cityPill, SahlUi.lp(0, WRAP_CONTENT, 1f, end = SahlUi.dp(this, 6)))
         topBar.addView(SahlUi.iconButton(this, R.drawable.ic_search, getString(R.string.search), p, p.ink) { showCitiesSheet() })
-        topBar.addView(SahlUi.iconButton(this, R.drawable.ic_refresh, getString(R.string.refresh), p, p.gold) {
+        topBar.addView(SahlUi.iconButton(this, R.drawable.ic_refresh, getString(R.string.refresh), p, p.ink) {
             if (WeatherRepository.hasLocationPermission(this)) refreshGpsAndFetch()
             else refreshCity(currentCity(), silent = false)
         })
@@ -263,7 +263,7 @@ class MainActivity : Activity() {
         val numerals = SahlUi.numeralStyle(this)
 
         cityTitleView.text = city.displayName(arabic)
-        gpsIconView.imageTintList = android.content.res.ColorStateList.valueOf(if (city.isGps) p.gold else p.muted)
+        gpsIconView.imageTintList = android.content.res.ColorStateList.valueOf(if (city.isGps) p.green else p.muted)
         dotsView.count = cities.size
         dotsView.selected = currentCityIndex
         dotsView.visibility = if (cities.size > 1) View.VISIBLE else View.GONE
@@ -454,7 +454,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        head.addView(SahlUi.icon(this, R.drawable.ic_aqi, p.gold, 22))
+        head.addView(SahlUi.icon(this, R.drawable.ic_aqi, p.green, 22))
         head.addView(SahlUi.label(this, getString(R.string.air_quality_title), p, 15.5f, bold = true, color = p.ink),
             SahlUi.lp(0, WRAP_CONTENT, 1f, start = SahlUi.dp(this, 8)))
         head.addView(miniBadge(SahlUi.aqiLabel(this, tierKey), Color.argb(40, Color.red(tierColor), Color.green(tierColor), Color.blue(tierColor)), tierColor))
@@ -521,7 +521,7 @@ class MainActivity : Activity() {
         dust: Double?,
     ): View {
         val card = SahlUi.card(this, p, 14)
-        card.addView(SahlUi.label(this, getString(R.string.hourly_forecast), p, 15f, bold = true, color = p.gold).apply {
+        card.addView(SahlUi.label(this, getString(R.string.hourly_forecast), p, 15f, bold = true, color = p.ink).apply {
             setPadding(SahlUi.dp(this@MainActivity, 4), 0, SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 10))
         })
 
@@ -558,7 +558,7 @@ class MainActivity : Activity() {
 
     private fun buildDailyCard(daily: List<DailyForecast>, tempUnit: TempUnit, numerals: NumeralStyle): View {
         val card = SahlUi.card(this, p, 16)
-        card.addView(SahlUi.label(this, getString(R.string.daily_forecast), p, 15f, bold = true, color = p.gold).apply {
+        card.addView(SahlUi.label(this, getString(R.string.daily_forecast), p, 15f, bold = true, color = p.ink).apply {
             setPadding(0, 0, 0, SahlUi.dp(this@MainActivity, 8))
         })
 
@@ -622,7 +622,7 @@ class MainActivity : Activity() {
         val searchBox = SahlUi.field(this, getString(R.string.search_city_hint), p)
         col.addView(searchBox, SahlUi.lp(bottom = SahlUi.dp(this, 10)))
 
-        val resultsHeader = SahlUi.label(this, getString(R.string.search_results), p, 12.5f, bold = true, color = p.gold).apply {
+        val resultsHeader = SahlUi.label(this, getString(R.string.search_results), p, 12.5f, bold = true, color = p.muted).apply {
             visibility = View.GONE
             setPadding(SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 4), 0, SahlUi.dp(this@MainActivity, 4))
         }
@@ -630,7 +630,7 @@ class MainActivity : Activity() {
         col.addView(resultsHeader)
         col.addView(resultsList)
 
-        val savedHeader = SahlUi.label(this, getString(R.string.saved_cities), p, 12.5f, bold = true, color = p.gold).apply {
+        val savedHeader = SahlUi.label(this, getString(R.string.saved_cities), p, 12.5f, bold = true, color = p.muted).apply {
             setPadding(SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 10), 0, SahlUi.dp(this@MainActivity, 4))
         }
         val savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

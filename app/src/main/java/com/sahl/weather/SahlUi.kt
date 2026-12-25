@@ -111,6 +111,14 @@ object SahlUi {
     fun setNumeralStyle(c: Context, style: NumeralStyle) =
         prefs(c).edit().putString("numerals", style.name).apply()
 
+    fun morningBriefingEnabled(c: Context): Boolean = prefs(c).getBoolean("notif_briefing", false)
+    fun setMorningBriefingEnabled(c: Context, enabled: Boolean) =
+        prefs(c).edit().putBoolean("notif_briefing", enabled).apply()
+
+    fun weatherAlertsEnabled(c: Context): Boolean = prefs(c).getBoolean("notif_alerts", false)
+    fun setWeatherAlertsEnabled(c: Context, enabled: Boolean) =
+        prefs(c).edit().putBoolean("notif_alerts", enabled).apply()
+
     fun localize(base: Context): Context {
         val lang = langPref(base)
         if (lang == "system") return base
@@ -400,6 +408,64 @@ object SahlUi {
         "uv_high" -> ctx.getString(R.string.uv_high)
         "uv_very_high" -> ctx.getString(R.string.uv_very_high)
         else -> ctx.getString(R.string.uv_extreme)
+    }
+
+    fun advisoryTitle(ctx: Context, key: String): String = when (key) {
+        "adv_severe_dust_title" -> ctx.getString(R.string.adv_severe_dust_title)
+        "adv_high_dust_title" -> ctx.getString(R.string.adv_high_dust_title)
+        "adv_extreme_heat_title" -> ctx.getString(R.string.adv_extreme_heat_title)
+        "adv_high_heat_title" -> ctx.getString(R.string.adv_high_heat_title)
+        "adv_extreme_uv_title" -> ctx.getString(R.string.adv_extreme_uv_title)
+        "adv_rain_title" -> ctx.getString(R.string.adv_rain_title)
+        "adv_humid_heat_title" -> ctx.getString(R.string.adv_humid_heat_title)
+        "adv_moderate_dust_title" -> ctx.getString(R.string.adv_moderate_dust_title)
+        else -> ctx.getString(R.string.adv_pleasant_title)
+    }
+
+    fun advisoryBody(ctx: Context, key: String): String = when (key) {
+        "adv_severe_dust_body" -> ctx.getString(R.string.adv_severe_dust_body)
+        "adv_high_dust_body" -> ctx.getString(R.string.adv_high_dust_body)
+        "adv_extreme_heat_body" -> ctx.getString(R.string.adv_extreme_heat_body)
+        "adv_high_heat_body" -> ctx.getString(R.string.adv_high_heat_body)
+        "adv_extreme_uv_body" -> ctx.getString(R.string.adv_extreme_uv_body)
+        "adv_rain_body" -> ctx.getString(R.string.adv_rain_body)
+        "adv_humid_heat_body" -> ctx.getString(R.string.adv_humid_heat_body)
+        "adv_moderate_dust_body" -> ctx.getString(R.string.adv_moderate_dust_body)
+        else -> ctx.getString(R.string.adv_pleasant_body)
+    }
+
+    fun advisoryColor(p: Palette, severity: Int): Int = when (severity) {
+        3 -> p.red
+        2 -> p.orange
+        1 -> p.gold
+        else -> p.green
+    }
+
+    fun advisorySoftBg(p: Palette, severity: Int): Int = when (severity) {
+        3 -> p.redSoft
+        2 -> if (p.dark) 0xFF332215.toInt() else 0xFFFFEFE0.toInt()
+        1 -> p.goldSoft
+        else -> p.greenSoft
+    }
+
+    fun advisoryIconRes(iconKind: String): Int = when (iconKind) {
+        "dust" -> R.drawable.ic_wx_dust
+        "heat" -> R.drawable.ic_temp
+        "uv" -> R.drawable.ic_uv
+        "rain" -> R.drawable.ic_wx_rain
+        "humidity" -> R.drawable.ic_humidity
+        else -> R.drawable.ic_check
+    }
+
+    fun moonPhaseLabel(ctx: Context, key: String): String = when (key) {
+        "moon_new" -> ctx.getString(R.string.moon_new)
+        "moon_waxing_crescent" -> ctx.getString(R.string.moon_waxing_crescent)
+        "moon_first_quarter" -> ctx.getString(R.string.moon_first_quarter)
+        "moon_waxing_gibbous" -> ctx.getString(R.string.moon_waxing_gibbous)
+        "moon_full" -> ctx.getString(R.string.moon_full)
+        "moon_waning_gibbous" -> ctx.getString(R.string.moon_waning_gibbous)
+        "moon_last_quarter" -> ctx.getString(R.string.moon_last_quarter)
+        else -> ctx.getString(R.string.moon_waning_crescent)
     }
 
     // ------------------------------------------------------------------ dialogs & bottom sheets

@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Optional coarse location for auto-detecting the current city -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Optional notifications for user-enabled morning briefing and dust/rain alerts -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
         <intent><action android:name="com.sahl.action.UNION_APP" /></intent>
@@ -51,5 +53,21 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_weather_info" />
         </receiver>
+
+        <receiver
+            android:name=".WeatherCompactWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_weather_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_weather_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WeatherAlertReceiver"
+            android:exported="false" />
     </application>
 </manifest>

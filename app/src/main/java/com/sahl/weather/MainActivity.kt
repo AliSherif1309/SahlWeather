@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val REQ_LOCATION = 401
+    private val REQ_NOTIFICATIONS = 402
 
     private lateinit var p: SahlUi.Palette
     private lateinit var root: LinearLayout
@@ -233,6 +234,7 @@ class MainActivity : Activity() {
                     hideBanner()
                     if (currentCity().id == city.id) renderCurrentCity()
                     WeatherWidgetProvider.updateAll(this)
+                    WeatherAlertReceiver.checkAndNotifyAlerts(this, city, w)
                 }.onFailure {
                     if (weatherMap.containsKey(city.id)) {
                         offlineSet.add(city.id)
@@ -293,22 +295,31 @@ class MainActivity : Activity() {
         // 1. Hero Card
         contentContainer.addView(buildHeroCard(cur, cond, wx.fetchedAtMillis, city.id in offlineSet, tempUnit, numerals), SahlUi.lp())
 
-        // 2. 2x3 Current Metrics Grid
+        // 2. Smart Gulf Comfort & Dust Advisory Banner
+        contentContainer.addView(buildComfortAdvisoryBanner(wx), SahlUi.lp(top = SahlUi.dp(this, 12)))
+
+        // 3. Interactive 24-Hour Temperature & Rain Curve + Strip
+        if (wx.hourly.isNotEmpty()) {
+            contentContainer.addView(
+                buildHourlyCard(wx.hourly, wx.daily, tempUnit, numerals, wx.airQuality?.dust),
+                SahlUi.lp(top = SahlUi.dp(this, 14)),
+            )
+        }
+
+        // 4. 2x3 Current Metrics Grid
         contentContainer.addView(buildMetricsGrid(cur, windUnit, numerals), SahlUi.lp(top = SahlUi.dp(this, 14)))
 
-        // 3. Dust & Air Quality Card
+        // 5. Sun Arc & Live Moon Phase Astronomy Card
+        contentContainer.addView(buildAstronomyCard(cur, numerals), SahlUi.lp(top = SahlUi.dp(this, 14)))
+
+        // 6. Dust & Air Quality Card
         wx.airQuality?.let { aqi ->
             contentContainer.addView(buildAirQualityCard(aqi, numerals), SahlUi.lp(top = SahlUi.dp(this, 14)))
         }
 
-        // 4. 24-Hour Horizontal Strip
-        if (wx.hourly.isNotEmpty()) {
-            contentContainer.addView(buildHourlyCard(wx.hourly, tempUnit, numerals, wx.airQuality?.dust), SahlUi.lp(top = SahlUi.dp(this, 14)))
-        }
-
-        // 5. 7-Day Daily Forecast Card
+        // 7. 7-Day Daily Forecast Card
         if (wx.daily.isNotEmpty()) {
-            contentContainer.addView(buildDailyCard(wx.daily, tempUnit, numerals), SahlUi.lp(top = SahlUi.dp(this, 14)))
+            contentContainer.addView(buildDailyCard(wx.daily, cur.tempC, tempUnit, numerals), SahlUi.lp(top = SahlUi.dp(this, 14)))
         }
 
         // GPS prompt hint if not yet granted
@@ -414,7 +425,7 @@ class MainActivity : Activity() {
 
         col.addView(row(
             metricTile(R.drawable.ic_humidity, getString(R.string.humidity), humVal, p.blue),
-            metricTile(R.drawable.ic_wx_wind, getString(R.string.wind), windVal, p.gold),
+            windMetricTile(getString(R.string.wind), windVal, cur.windDirectionDeg),
         ))
         col.addView(row(
             metricTile(R.drawable.ic_uv, getString(R.string.uv_index), uvVal, p.orange),
@@ -441,6 +452,28 @@ class MainActivity : Activity() {
             setPadding(0, SahlUi.dp(this@MainActivity, 6), 0, 0)
             isSingleLine = true
         })
+        return card
+    }
+
+    private fun windMetricTile(title: String, value: String, directionDeg: Int): View {
+        val card = SahlUi.card(this, p, 14).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(SahlUi.icon(this, R.drawable.ic_wx_wind, p.gold, 18))
+        header.addView(SahlUi.label(this, title, p, 12f, color = p.muted), SahlUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = SahlUi.dp(this, 8)))
+        left.addView(header)
+        left.addView(SahlUi.label(this, value, p, 15.5f, bold = true, color = p.ink).apply {
+            setPadding(0, SahlUi.dp(this@MainActivity, 6), 0, 0)
+            isSingleLine = true
+        })
+        card.addView(left, SahlUi.lp(0, WRAP_CONTENT, 1f))
+        card.addView(CompassRoseView(this, p, directionDeg), SahlUi.lp(SahlUi.dp(this, 36), SahlUi.dp(this, 36), start = SahlUi.dp(this, 6)))
         return card
     }
 
@@ -514,16 +547,195 @@ class MainActivity : Activity() {
         return card
     }
 
+    private fun buildComfortAdvisoryBanner(wx: CityWeather): View {
+        val cur = wx.current
+        val peakRain = maxOf(
+            wx.hourly.take(6).maxOfOrNull { it.precipProbPercent } ?: 0,
+            wx.daily.firstOrNull()?.precipProbPercent ?: 0,
+        )
+        val adv = WeatherAstronomy.computeComfortAdvisory(
+            feelsLikeC = cur.feelsLikeC,
+            uvIndex = cur.uvIndex,
+            humidityPercent = cur.humidityPercent,
+            pm10 = wx.airQuality?.pm10,
+            dust = wx.airQuality?.dust,
+            precipProbPercent = peakRain,
+        )
+        val fg = SahlUi.advisoryColor(p, adv.severity)
+        val bg = SahlUi.advisorySoftBg(p, adv.severity)
+        val border = Color.argb(95, Color.red(fg), Color.green(fg), Color.blue(fg))
+
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = SahlUi.shape(bg, SahlUi.dp(this@MainActivity, 18), SahlUi.dp(this@MainActivity, 1), border)
+            setPadding(SahlUi.dp(this@MainActivity, 14), SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 14), SahlUi.dp(this@MainActivity, 12))
+
+            val iconWrap = FrameLayout(this@MainActivity).apply {
+                background = SahlUi.oval(Color.argb(45, Color.red(fg), Color.green(fg), Color.blue(fg)))
+                addView(SahlUi.icon(this@MainActivity, SahlUi.advisoryIconRes(adv.iconKind), fg, 20),
+                    FrameLayout.LayoutParams(SahlUi.dp(this@MainActivity, 20), SahlUi.dp(this@MainActivity, 20), Gravity.CENTER))
+            }
+            addView(iconWrap, SahlUi.lp(SahlUi.dp(this@MainActivity, 38), SahlUi.dp(this@MainActivity, 38)))
+
+            val textCol = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            textCol.addView(SahlUi.label(this@MainActivity, getString(R.string.comfort_advisory_kicker), p, 10.5f, bold = true, color = p.muted))
+            textCol.addView(SahlUi.label(this@MainActivity, SahlUi.advisoryTitle(this@MainActivity, adv.titleKey), p, 14f, bold = true, color = fg).apply {
+                setPadding(0, SahlUi.dp(this@MainActivity, 1), 0, SahlUi.dp(this@MainActivity, 1))
+            })
+            textCol.addView(SahlUi.label(this@MainActivity, SahlUi.advisoryBody(this@MainActivity, adv.bodyKey), p, 12f, color = p.ink))
+            addView(textCol, SahlUi.lp(0, WRAP_CONTENT, 1f, start = SahlUi.dp(this@MainActivity, 12)))
+        }
+    }
+
+    private fun buildAstronomyCard(cur: CurrentWeather, numerals: NumeralStyle): View {
+        val sunArc = WeatherAstronomy.computeSunArc(cur.sunriseIso, cur.sunsetIso, cur.timeIso)
+        val moon = WeatherAstronomy.computeMoonPhase(System.currentTimeMillis())
+
+        val card = SahlUi.card(this, p, 16)
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(SahlUi.icon(this, R.drawable.ic_sunrise, p.gold, 20))
+        head.addView(SahlUi.label(this, getString(R.string.astronomy_title), p, 15f, bold = true, color = p.ink),
+            SahlUi.lp(0, WRAP_CONTENT, 1f, start = SahlUi.dp(this, 8)))
+        if (sunArc.daylightMinutes > 0) {
+            val durStr = WeatherAstronomy.formatDuration(
+                sunArc.daylightMinutes,
+                getString(R.string.hour_short),
+                getString(R.string.min_short),
+                numerals,
+            )
+            head.addView(miniBadge(getString(R.string.daylight_length, durStr), p.surfaceAlt, p.gold))
+        }
+        card.addView(head)
+
+        // Sun Progress Arc
+        card.addView(SunArcView(this, p, sunArc), SahlUi.lp(MATCH_PARENT, SahlUi.dp(this, 96), top = SahlUi.dp(this, 8)))
+
+        val srText = WeatherMath.formatNumerals(sunArc.sunriseTime, numerals)
+        val ssText = WeatherMath.formatNumerals(sunArc.sunsetTime, numerals)
+        val sunTimesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 2), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 10))
+        }
+        sunTimesRow.addView(SahlUi.label(this, "${getString(R.string.sunrise)}  $srText", p, 12f, bold = true, color = p.gold),
+            SahlUi.lp(0, WRAP_CONTENT, 1f))
+        val midStatus = if (sunArc.isDaylight && sunArc.remainingMinutes > 0) {
+            val rem = WeatherAstronomy.formatDuration(sunArc.remainingMinutes, getString(R.string.hour_short), getString(R.string.min_short), numerals)
+            getString(R.string.daylight_remaining, rem)
+        } else {
+            getString(R.string.night_time)
+        }
+        sunTimesRow.addView(SahlUi.label(this, midStatus, p, 11f, color = p.muted).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+        }, SahlUi.lp(WRAP_CONTENT, WRAP_CONTENT))
+        sunTimesRow.addView(SahlUi.label(this, "${getString(R.string.sunset)}  $ssText", p, 12f, bold = true, color = p.orange).apply {
+            gravity = Gravity.END
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+        }, SahlUi.lp(0, WRAP_CONTENT, 1f))
+        card.addView(sunTimesRow)
+
+        // Divider
+        card.addView(View(this).apply { setBackgroundColor(p.ring) }, SahlUi.lp(MATCH_PARENT, SahlUi.dp(this, 1)))
+
+        // Live Moon Phase row
+        val moonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, SahlUi.dp(this@MainActivity, 12), 0, SahlUi.dp(this@MainActivity, 2))
+        }
+        moonRow.addView(MoonPhaseView(this, p, moon), SahlUi.lp(SahlUi.dp(this, 52), SahlUi.dp(this, 52)))
+
+        val moonCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        moonCol.addView(SahlUi.label(this, getString(R.string.moon_phase_label), p, 11.5f, color = p.muted))
+        moonCol.addView(SahlUi.label(this, SahlUi.moonPhaseLabel(this, moon.phaseKey), p, 15.5f, bold = true, color = p.ink))
+        val illumStr = WeatherMath.formatNumerals("${moon.illuminationPercent}%", numerals)
+        moonCol.addView(SahlUi.label(this, getString(R.string.moon_illumination, illumStr), p, 12f, color = p.gold))
+        moonRow.addView(moonCol, SahlUi.lp(0, WRAP_CONTENT, 1f, start = SahlUi.dp(this, 14)))
+        card.addView(moonRow)
+
+        return card
+    }
+
     private fun buildHourlyCard(
         hourly: List<HourlyForecast>,
+        daily: List<DailyForecast>,
         tempUnit: TempUnit,
         numerals: NumeralStyle,
         dust: Double?,
     ): View {
         val card = SahlUi.card(this, p, 14)
-        card.addView(SahlUi.label(this, getString(R.string.hourly_forecast), p, 15f, bold = true, color = p.ink).apply {
-            setPadding(SahlUi.dp(this@MainActivity, 4), 0, SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 10))
-        })
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(SahlUi.dp(this@MainActivity, 4), 0, SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 6))
+        }
+        head.addView(SahlUi.label(this, getString(R.string.hourly_forecast), p, 15f, bold = true, color = p.ink),
+            SahlUi.lp(0, WRAP_CONTENT, 1f))
+        val inspectBadge = miniBadge("", p.surfaceAlt, p.gold)
+        head.addView(inspectBadge)
+        card.addView(head)
+
+        val stripCells = ArrayList<LinearLayout>(hourly.size)
+        val hScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+
+        fun highlightCell(selectedIdx: Int) {
+            stripCells.forEachIndexed { idx, cell ->
+                cell.background = if (idx == selectedIdx) {
+                    SahlUi.shape(p.surfaceAlt, SahlUi.dp(this, 14), SahlUi.dp(this, 1), p.gold)
+                } else {
+                    null
+                }
+            }
+            val target = stripCells.getOrNull(selectedIdx)
+            if (target != null) {
+                hScroll.smoothScrollTo((target.left - SahlUi.dp(this, 48)).coerceAtLeast(0), 0)
+            }
+        }
+
+        fun updateInspect(idx: Int, h: HourlyForecast) {
+            val t = if (idx == 0) getString(R.string.now) else WeatherMath.formatNumerals(WeatherMath.extractTimeHhMm(h.timeIso), numerals)
+            val temp = WeatherMath.formatTempValue(h.tempC, tempUnit, numerals)
+            val rain = WeatherMath.formatNumerals("${h.precipProbPercent}%", numerals)
+            val condLabel = SahlUi.weatherLabel(this, WeatherMath.mapWmoCode(h.weatherCode, dust).labelKey)
+            inspectBadge.text = if (h.precipProbPercent >= 10) "$t · $temp · $rain" else "$t · $temp · $condLabel"
+            highlightCell(idx)
+        }
+
+        // Compute sunrise/sunset marker positions across the 24h window
+        val sunriseFrac = daily.firstNotNullOfOrNull { WeatherAstronomy.markerFractionInHourly(it.sunriseIso, hourly) }
+        val sunsetFrac = daily.firstNotNullOfOrNull { WeatherAstronomy.markerFractionInHourly(it.sunsetIso, hourly) }
+
+        val chart = HourlyChartView(this, p, hourly, tempUnit, numerals, sunriseFrac, sunsetFrac) { idx, h ->
+            updateInspect(idx, h)
+        }
+        card.addView(chart, SahlUi.lp(MATCH_PARENT, SahlUi.dp(this, 152)))
+
+        // Compact legend row + hint
+        val legendRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, SahlUi.dp(this@MainActivity, 8))
+        }
+        fun legendDot(dotColor: Int, labelText: String) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(View(this@MainActivity).apply { background = SahlUi.oval(dotColor) }, SahlUi.lp(SahlUi.dp(this@MainActivity, 6), SahlUi.dp(this@MainActivity, 6)))
+            addView(SahlUi.label(this@MainActivity, labelText, p, 10.5f, color = p.muted), SahlUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = SahlUi.dp(this@MainActivity, 4)))
+        }
+        legendRow.addView(legendDot(p.green, getString(R.string.legend_temp)))
+        legendRow.addView(legendDot(p.blue, getString(R.string.legend_rain)), SahlUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = SahlUi.dp(this, 14)))
+        legendRow.addView(legendDot(p.gold, getString(R.string.legend_sun)), SahlUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = SahlUi.dp(this, 14)))
+        card.addView(legendRow)
 
         val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         hourly.forEachIndexed { idx, h ->
@@ -531,32 +743,33 @@ class MainActivity : Activity() {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                minimumWidth = SahlUi.dp(this@MainActivity, 62)
-                setPadding(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 10), SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 10))
-                if (idx == 0) background = SahlUi.shape(p.surfaceAlt, SahlUi.dp(this@MainActivity, 16), SahlUi.dp(this@MainActivity, 1), p.ring)
+                minimumWidth = SahlUi.dp(this@MainActivity, 60)
+                setPadding(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { chart.selectedIndex = idx }
             }
             val timeStr = if (idx == 0) getString(R.string.now) else WeatherMath.formatNumerals(WeatherMath.extractTimeHhMm(h.timeIso), numerals)
-            cell.addView(SahlUi.label(this, timeStr, p, 12f, bold = idx == 0, color = if (idx == 0) p.gold else p.muted).apply { gravity = Gravity.CENTER })
-            cell.addView(SahlUi.icon(this, SahlUi.weatherIconRes(cond.iconKind, h.isDay), null, 30), SahlUi.lp(SahlUi.dp(this, 30), SahlUi.dp(this, 30), top = SahlUi.dp(this, 8), bottom = SahlUi.dp(this, 8)))
-            cell.addView(SahlUi.label(this, WeatherMath.formatTempValue(h.tempC, tempUnit, numerals), p, 15f, bold = true).apply { gravity = Gravity.CENTER })
+            cell.addView(SahlUi.label(this, timeStr, p, 11.5f, bold = idx == 0, color = if (idx == 0) p.gold else p.muted).apply { gravity = Gravity.CENTER })
+            cell.addView(SahlUi.icon(this, SahlUi.weatherIconRes(cond.iconKind, h.isDay), null, 28), SahlUi.lp(SahlUi.dp(this, 28), SahlUi.dp(this, 28), top = SahlUi.dp(this, 6), bottom = SahlUi.dp(this, 6)))
+            cell.addView(SahlUi.label(this, WeatherMath.formatTempValue(h.tempC, tempUnit, numerals), p, 14.5f, bold = true).apply { gravity = Gravity.CENTER })
             if (h.precipProbPercent >= 10) {
-                cell.addView(SahlUi.label(this, WeatherMath.formatNumerals("${h.precipProbPercent}%", numerals), p, 10.5f, color = p.blue).apply {
+                cell.addView(SahlUi.label(this, WeatherMath.formatNumerals("${h.precipProbPercent}%", numerals), p, 10f, color = p.blue).apply {
                     gravity = Gravity.CENTER
                     setPadding(0, SahlUi.dp(this@MainActivity, 2), 0, 0)
                 })
             }
+            stripCells.add(cell)
             strip.addView(cell, SahlUi.lp(WRAP_CONTENT, WRAP_CONTENT, end = SahlUi.dp(this, 6)))
         }
 
-        val hScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(strip)
-        }
+        hScroll.addView(strip)
+        updateInspect(0, hourly.first())
         card.addView(hScroll)
         return card
     }
 
-    private fun buildDailyCard(daily: List<DailyForecast>, tempUnit: TempUnit, numerals: NumeralStyle): View {
+    private fun buildDailyCard(daily: List<DailyForecast>, currentTempC: Double, tempUnit: TempUnit, numerals: NumeralStyle): View {
         val card = SahlUi.card(this, p, 16)
         card.addView(SahlUi.label(this, getString(R.string.daily_forecast), p, 15f, bold = true, color = p.ink).apply {
             setPadding(0, 0, 0, SahlUi.dp(this@MainActivity, 8))
@@ -599,7 +812,11 @@ class MainActivity : Activity() {
             }, SahlUi.lp(SahlUi.dp(this, 36), WRAP_CONTENT, end = SahlUi.dp(this, 8)))
 
             val (startF, endF) = WeatherMath.rangeBarBounds(d.lowC, d.highC, weekMin, weekMax)
-            row.addView(TempRangeBarView(this, p, startF, endF), SahlUi.lp(0, SahlUi.dp(this, 6), 1f))
+            val nowDotF = if (idx == 0) {
+                val span = (weekMax - weekMin).coerceAtLeast(0.5)
+                ((currentTempC - weekMin) / span).toFloat().coerceIn(startF, endF)
+            } else null
+            row.addView(TempRangeBarView(this, p, startF, endF, nowDotF), SahlUi.lp(0, SahlUi.dp(this, 6), 1f))
 
             row.addView(SahlUi.label(this, WeatherMath.formatTempValue(d.highC, tempUnit, numerals), p, 14f, bold = true).apply {
                 gravity = Gravity.END
@@ -815,6 +1032,33 @@ class MainActivity : Activity() {
                     SahlUi.setThemePref(this, "system"); recreate()
                 },
             ))
+        })
+
+        var briefingOn = SahlUi.morningBriefingEnabled(this)
+        col.addView(SahlUi.toggleRow(this, p, getString(R.string.morning_briefing_toggle), R.drawable.ic_sunrise, briefingOn) {
+            briefingOn = !briefingOn
+            SahlUi.setMorningBriefingEnabled(this, briefingOn)
+            if (briefingOn) {
+                if (!SahlNotif.hasPermission(this) && android.os.Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+                }
+                WeatherAlertReceiver.scheduleNextBriefing(this)
+            } else {
+                WeatherAlertReceiver.cancelBriefing(this)
+            }
+            d.dismiss()
+            showSettingsSheet()
+        })
+
+        var alertsOn = SahlUi.weatherAlertsEnabled(this)
+        col.addView(SahlUi.toggleRow(this, p, getString(R.string.weather_alerts_toggle), R.drawable.ic_wx_dust, alertsOn) {
+            alertsOn = !alertsOn
+            SahlUi.setWeatherAlertsEnabled(this, alertsOn)
+            if (alertsOn && !SahlNotif.hasPermission(this) && android.os.Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            }
+            d.dismiss()
+            showSettingsSheet()
         })
 
         var autoUpdates = Updater.automatic(this)

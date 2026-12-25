@@ -233,4 +233,115 @@ class SahlWeatherTest {
         assertTrue("Missing in values-ar/strings.xml: $missingInAr", missingInAr.isEmpty())
         assertTrue("Extra in values-ar/strings.xml: $extraInAr", extraInAr.isEmpty())
     }
+
+    @Test
+    fun comfortAdvisoryThresholds() {
+        val severeDust = WeatherAstronomy.computeComfortAdvisory(feelsLikeC = 45.0, uvIndex = 11.0, humidityPercent = 20, pm10 = 280.0)
+        assertEquals("adv_severe_dust_title", severeDust.titleKey)
+        assertEquals(3, severeDust.severity)
+
+        val highDust = WeatherAstronomy.computeComfortAdvisory(feelsLikeC = 32.0, uvIndex = 5.0, humidityPercent = 25, pm10 = 165.0)
+        assertEquals("adv_high_dust_title", highDust.titleKey)
+        assertEquals(2, highDust.severity)
+
+        val extremeHeat = WeatherAstronomy.computeComfortAdvisory(feelsLikeC = 44.5, uvIndex = 9.0, humidityPercent = 18, pm10 = 20.0)
+        assertEquals("adv_extreme_heat_title", extremeHeat.titleKey)
+        assertEquals(3, extremeHeat.severity)
+
+        val highHeat = WeatherAstronomy.computeComfortAdvisory(feelsLikeC = 39.0, uvIndex = 7.0, humidityPercent = 25, pm10 = 15.0)
+        assertEquals("adv_high_heat_title", highHeat.titleKey)
+        assertEquals(2, highHeat.severity)
+
+        val extremeUv = WeatherAstronomy.computeComfortAdvisory(feelsLikeC = 31.0, uvIndex = 10.5, humidityPercent = 30, pm10 = 10.0)
+        assertEquals("adv_extreme_uv_title", extremeUv.titleKey)
+
+        val rain = WeatherAstronomy.computeComfortAdvisory(feelsLikeC = 22.0, uvIndex = 3.0, humidityPercent = 80, pm10 = 10.0, precipProbPercent = 75)
+        assertEquals("adv_rain_title", rain.titleKey)
+
+        val pleasant = WeatherAstronomy.computeComfortAdvisory(feelsLikeC = 24.0, uvIndex = 4.0, humidityPercent = 40, pm10 = 18.0, dust = 10.0)
+        assertEquals("adv_pleasant_title", pleasant.titleKey)
+        assertEquals(0, pleasant.severity)
+    }
+
+    @Test
+    fun sunArcProgressClampingAndDaylight() {
+        val before = WeatherAstronomy.computeSunArc("2026-06-20T05:00", "2026-06-20T19:00", "2026-06-20T03:00")
+        assertEquals(0f, before.progress, 0.001f)
+        assertFalse(before.isDaylight)
+        assertEquals(840, before.daylightMinutes)
+
+        val midday = WeatherAstronomy.computeSunArc("2026-06-20T05:00", "2026-06-20T19:00", "2026-06-20T12:00")
+        assertEquals(0.5f, midday.progress, 0.001f)
+        assertTrue(midday.isDaylight)
+        assertEquals(420, midday.remainingMinutes)
+
+        val after = WeatherAstronomy.computeSunArc("2026-06-20T05:00", "2026-06-20T19:00", "2026-06-20T22:30")
+        assertEquals(1f, after.progress, 0.001f)
+        assertFalse(after.isDaylight)
+        assertEquals(0, after.remainingMinutes)
+
+        assertEquals("14h 0m", WeatherAstronomy.formatDuration(840, "h", "m", NumeralStyle.WESTERN))
+        assertEquals("١٤س ٠د", WeatherAstronomy.formatDuration(840, "س", "د", NumeralStyle.ARABIC_INDIC))
+    }
+
+    @Test
+    fun moonPhaseCalculation() {
+        // Exact reference new moon: 2000-01-06T18:14:00Z
+        val newMoon = WeatherAstronomy.computeMoonPhase(947182440000L)
+        assertEquals("moon_new", newMoon.phaseKey)
+        assertEquals(0, newMoon.illuminationPercent)
+        assertTrue(newMoon.isWaxing)
+
+        // Half a synodic month later (~14.765 days) -> Full Moon
+        val fullMoonMs = 947182440000L + (29.53058867 * 0.5 * 86_400_000.0).toLong()
+        val fullMoon = WeatherAstronomy.computeMoonPhase(fullMoonMs)
+        assertEquals("moon_full", fullMoon.phaseKey)
+        assertEquals(100, fullMoon.illuminationPercent)
+
+        // Quarter synodic month later -> First Quarter (~50%)
+        val firstQMs = 947182440000L + (29.53058867 * 0.25 * 86_400_000.0).toLong()
+        val firstQ = WeatherAstronomy.computeMoonPhase(firstQMs)
+        assertEquals("moon_first_quarter", firstQ.phaseKey)
+        assertTrue(firstQ.illuminationPercent in 48..52)
+    }
+
+    @Test
+    fun alertTriggersAndCooldown() {
+        val wx = CityWeather(
+            cityId = "riyadh",
+            fetchedAtMillis = 1000L,
+            timezone = "Asia/Riyadh",
+            current = CurrentWeather(35.0, 38.0, 25, 18.0, 315, 0, true, 8.0, 5000.0, "2026-06-20T05:05", "2026-06-20T18:45", 40.0, 28.0, "2026-06-20T12:00"),
+            hourly = listOf(
+                HourlyForecast("2026-06-20T12:00", 35.0, 0, true, 10),
+                HourlyForecast("2026-06-20T13:00", 36.0, 61, true, 72),
+            ),
+            daily = listOf(DailyForecast("2026-06-20", 61, 40.0, 28.0, 72, "2026-06-20T05:05", "2026-06-20T18:45")),
+            airQuality = AirQuality(70, 130, 180.0, 42.0, 200.0),
+        )
+        val now = 10_000_000L
+        val fired = WeatherAstronomy.evaluateAlertTriggers(wx, now, lastDustAlertMillis = 0L, lastRainAlertMillis = 0L)
+        assertTrue(fired.shouldNotifyDust)
+        assertTrue(fired.shouldNotifyRain)
+
+        // Within 6-hour cooldown -> suppressed
+        val recent = now - 60_000L
+        val cooled = WeatherAstronomy.evaluateAlertTriggers(wx, now, lastDustAlertMillis = recent, lastRainAlertMillis = recent)
+        assertFalse(cooled.shouldNotifyDust)
+        assertFalse(cooled.shouldNotifyRain)
+    }
+
+    @Test
+    fun hourlyMarkerFraction() {
+        val hourly = listOf(
+            HourlyForecast("2026-06-20T04:00", 28.0, 0, false, 0),
+            HourlyForecast("2026-06-20T05:00", 29.0, 0, false, 0),
+            HourlyForecast("2026-06-20T06:00", 30.0, 0, true, 0),
+            HourlyForecast("2026-06-20T07:00", 32.0, 0, true, 0),
+        )
+        val frac = WeatherAstronomy.markerFractionInHourly("2026-06-20T05:30", hourly)
+        assertNotNull(frac)
+        assertEquals(0.5f, frac!!, 0.01f)
+        assertNull(WeatherAstronomy.markerFractionInHourly("2026-06-20T18:30", hourly))
+    }
 }

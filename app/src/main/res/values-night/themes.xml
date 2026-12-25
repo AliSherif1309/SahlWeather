@@ -2,9 +2,9 @@
 <resources>
     <style name="SahlTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorPrimary">#1E8A70</item>
-        <item name="android:colorPrimaryDark">#091E18</item>
-        <item name="android:colorAccent">#E5BC54</item>
-        <item name="android:windowBackground">#091E18</item>
+        <item name="android:colorPrimaryDark">#0F1715</item>
+        <item name="android:colorAccent">#E2C25B</item>
+        <item name="android:windowBackground">#0F1715</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

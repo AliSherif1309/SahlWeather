@@ -9,7 +9,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 
 /**
- * Sleek dark-emerald (#091E18 / #0E2A22) + Sahl Gold (#E5BC54) Home Screen Widget.
+ * Canonical classic SahlOS (#0F1715 / #18221F) + Sahl Gold (#E2C25B micro-accents) Home Screen Widget.
  * Shows current temp, custom vector condition icon, city name, high/low, and feels-like.
  */
 class WeatherWidgetProvider : AppWidgetProvider() {

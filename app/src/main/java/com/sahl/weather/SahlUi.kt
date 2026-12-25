@@ -31,7 +31,7 @@ import java.util.Locale
 
 /**
  * Pure platform Sahl UI kit for SahlWeather (zero AndroidX / Material, zero stock Switch/SeekBar/AlertDialog).
- * Matches SahlTasks dark emerald (#091E18 / #0E2A22) & Sahl Gold (#E5BC54) visual language.
+ * Matches the canonical classic SahlOS palette (#0F1715 / #18221F, Emerald #1E8A70, Gold #E2C25B micro-accents).
  */
 object SahlUi {
     const val EMERALD_BG = 0xFF0F1715.toInt()
@@ -43,15 +43,17 @@ object SahlUi {
     const val PREFS = "sahl_weather_prefs"
 
     class Palette(val dark: Boolean) {
-        val bg = if (dark) EMERALD_BG else 0xFFF4F1EA.toInt()
+        val bg = if (dark) EMERALD_BG else 0xFFF7F5EE.toInt()
         val surface = if (dark) EMERALD_SURFACE else 0xFFFFFFFF.toInt()
         val surfaceAlt = if (dark) 0xFF1E2925.toInt() else 0xFFF9F7F2.toInt()
-        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF1D2421.toInt()
-        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF68716C.toInt()
+        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF1B2A26.toInt()
+        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF5E6B66.toInt()
         val ring = if (dark) 0xFF2A3531.toInt() else 0xFFDDD8CC.toInt()
         val green = if (dark) EMERALD_LIGHT else EMERALD
+        val emeraldDark = if (dark) 0xFF0A2A23.toInt() else 0xFF073D32.toInt()
         val greenSoft = if (dark) 0xFF16342A.toInt() else 0xFFE2F2EA.toInt()
-        val gold = if (dark) GOLD else 0xFFB88922.toInt()
+        val gold = if (dark) GOLD else 0xFFD4AF37.toInt()
+        val offTrack = if (dark) 0xFF2B3A35.toInt() else 0xFFD5DCD9.toInt()
         val goldSoft = if (dark) 0xFF3A3015.toInt() else 0xFFFFF4D6.toInt()
         val orange = if (dark) 0xFFE7A15B.toInt() else 0xFFB5621A.toInt()
         val blue = if (dark) 0xFF7FA8E8.toInt() else 0xFF3A6CB5.toInt()
@@ -251,7 +253,7 @@ object SahlUi {
             imageTintList = ColorStateList.valueOf(tint)
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = desc
-            background = ripple(null, p.gold, dp(ctx, 22))
+            background = ripple(null, p.green, dp(ctx, 22))
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -268,13 +270,13 @@ object SahlUi {
     ): TextView {
         val r = dp(ctx, 22)
         val fg = when {
-            primary -> if (p.dark) Color.parseColor("#0F1715") else Color.WHITE
+            primary -> Color.WHITE
             danger -> p.red
-            else -> p.gold
+            else -> p.green
         }
         val fill = when {
             danger && primary -> p.red
-            primary -> if (p.dark) p.gold else p.green
+            primary -> p.green
             else -> Color.TRANSPARENT
         }
         return TextView(ctx).apply {
@@ -498,7 +500,7 @@ object SahlUi {
                 gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(activity, 10)
             },
         )
-        sheet.addView(label(activity, title, p, 18f, bold = true, color = p.gold).apply {
+        sheet.addView(label(activity, title, p, 18f, bold = true, color = p.ink).apply {
             setPadding(dp(activity, 4), 0, dp(activity, 4), dp(activity, 8))
         })
         val maxH = (activity.resources.displayMetrics.heightPixels * 0.75f).toInt()
@@ -531,14 +533,14 @@ object SahlUi {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(ctx, 50)
         setPadding(dp(ctx, 10), dp(ctx, 6), dp(ctx, 10), dp(ctx, 6))
-        background = ripple(if (selected == true) shape(p.greenSoft, dp(ctx, 14)) else null, p.gold, dp(ctx, 14))
-        if (iconRes != 0) addView(icon(ctx, iconRes, if (selected == true) p.gold else p.muted).apply {
+        background = ripple(if (selected == true) shape(p.greenSoft, dp(ctx, 14)) else null, p.green, dp(ctx, 14))
+        if (iconRes != 0) addView(icon(ctx, iconRes, if (selected == true) p.green else p.muted).apply {
             (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(ctx, 14)
         })
         addView(label(ctx, text, p, 15f, bold = selected == true), lp(0, WRAP_CONTENT, 1f))
-        if (trailing != null) addView(label(ctx, trailing, p, 13f, color = p.gold))
+        if (trailing != null) addView(label(ctx, trailing, p, 13f, color = p.muted))
         if (selected != null) addView(
-            icon(ctx, if (selected) R.drawable.ic_radio_on else R.drawable.ic_radio_off, if (selected) p.gold else p.muted, 20).apply {
+            icon(ctx, if (selected) R.drawable.ic_radio_on else R.drawable.ic_radio_off, if (selected) p.green else p.muted, 20).apply {
                 (layoutParams as LinearLayout.LayoutParams).marginStart = dp(ctx, 10)
             },
         )
@@ -550,14 +552,13 @@ object SahlUi {
     fun toggleRow(ctx: Context, p: Palette, text: String, iconRes: Int, checked: Boolean, onClick: () -> Unit): LinearLayout =
         sheetRow(ctx, p, text, iconRes, onClick = onClick).apply {
             val thumb = dp(ctx, 18)
-            val offTrack = if (p.dark) 0xFF2B3A35.toInt() else 0xFFD5DCD9.toInt()
-            val goldStroke = Color.argb(180, Color.red(p.gold), Color.green(p.gold), Color.blue(p.gold))
+            val strokePx = (1.5f * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(1)
             val track = FrameLayout(ctx).apply {
                 background = shape(
-                    if (checked) p.green else offTrack,
+                    if (checked) p.green else p.offTrack,
                     dp(ctx, 14),
-                    if (checked) dp(ctx, 1).coerceAtLeast(1) else 0,
-                    if (checked) goldStroke else Color.TRANSPARENT,
+                    if (checked) strokePx else 0,
+                    if (checked) p.gold else Color.TRANSPARENT,
                 )
                 addView(
                     View(ctx).apply { background = oval(Color.WHITE) },

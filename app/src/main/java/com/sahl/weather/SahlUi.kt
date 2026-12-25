@@ -34,25 +34,25 @@ import java.util.Locale
  * Matches SahlTasks dark emerald (#091E18 / #0E2A22) & Sahl Gold (#E5BC54) visual language.
  */
 object SahlUi {
-    const val EMERALD_BG = 0xFF091E18.toInt()
-    const val EMERALD_SURFACE = 0xFF0E2A22.toInt()
+    const val EMERALD_BG = 0xFF0F1715.toInt()
+    const val EMERALD_SURFACE = 0xFF18221F.toInt()
     const val EMERALD_LIGHT = 0xFF1E8A70.toInt()
     const val EMERALD = 0xFF0B5D4B.toInt()
-    const val GOLD = 0xFFE5BC54.toInt()
+    const val GOLD = 0xFFE2C25B.toInt()
 
     const val PREFS = "sahl_weather_prefs"
 
     class Palette(val dark: Boolean) {
         val bg = if (dark) EMERALD_BG else 0xFFF4F1EA.toInt()
         val surface = if (dark) EMERALD_SURFACE else 0xFFFFFFFF.toInt()
-        val surfaceAlt = if (dark) 0xFF13342B.toInt() else 0xFFF9F7F2.toInt()
-        val ink = if (dark) 0xFFF1EFE8.toInt() else 0xFF1D2421.toInt()
-        val muted = if (dark) 0xFF9BB2A9.toInt() else 0xFF68716C.toInt()
-        val ring = if (dark) 0xFF1E463B.toInt() else 0xFFDDD8CC.toInt()
+        val surfaceAlt = if (dark) 0xFF1E2925.toInt() else 0xFFF9F7F2.toInt()
+        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF1D2421.toInt()
+        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF68716C.toInt()
+        val ring = if (dark) 0xFF2A3531.toInt() else 0xFFDDD8CC.toInt()
         val green = if (dark) EMERALD_LIGHT else EMERALD
-        val greenSoft = if (dark) 0xFF12392F.toInt() else 0xFFE2F2EA.toInt()
+        val greenSoft = if (dark) 0xFF16342A.toInt() else 0xFFE2F2EA.toInt()
         val gold = if (dark) GOLD else 0xFFB88922.toInt()
-        val goldSoft = if (dark) 0xFF332B13.toInt() else 0xFFFFF4D6.toInt()
+        val goldSoft = if (dark) 0xFF3A3015.toInt() else 0xFFFFF4D6.toInt()
         val orange = if (dark) 0xFFE7A15B.toInt() else 0xFFB5621A.toInt()
         val blue = if (dark) 0xFF7FA8E8.toInt() else 0xFF3A6CB5.toInt()
         val red = if (dark) 0xFFEF7B7B.toInt() else 0xFFB23A3A.toInt()
@@ -268,7 +268,7 @@ object SahlUi {
     ): TextView {
         val r = dp(ctx, 22)
         val fg = when {
-            primary -> if (p.dark) Color.parseColor("#091E18") else Color.WHITE
+            primary -> if (p.dark) Color.parseColor("#0F1715") else Color.WHITE
             danger -> p.red
             else -> p.gold
         }
@@ -549,16 +549,23 @@ object SahlUi {
 
     fun toggleRow(ctx: Context, p: Palette, text: String, iconRes: Int, checked: Boolean, onClick: () -> Unit): LinearLayout =
         sheetRow(ctx, p, text, iconRes, onClick = onClick).apply {
-            val thumb = dp(ctx, 16)
+            val thumb = dp(ctx, 18)
+            val offTrack = if (p.dark) 0xFF2B3A35.toInt() else 0xFFD5DCD9.toInt()
+            val goldStroke = Color.argb(180, Color.red(p.gold), Color.green(p.gold), Color.blue(p.gold))
             val track = FrameLayout(ctx).apply {
-                background = shape(if (checked) p.gold else p.surfaceAlt, dp(ctx, 12), dp(ctx, 1), if (checked) p.gold else p.ring)
+                background = shape(
+                    if (checked) p.green else offTrack,
+                    dp(ctx, 14),
+                    if (checked) dp(ctx, 1).coerceAtLeast(1) else 0,
+                    if (checked) goldStroke else Color.TRANSPARENT,
+                )
                 addView(
-                    View(ctx).apply { background = oval(if (checked) Color.parseColor("#091E18") else p.muted) },
+                    View(ctx).apply { background = oval(Color.WHITE) },
                     FrameLayout.LayoutParams(thumb, thumb, Gravity.CENTER_VERTICAL or (if (checked) Gravity.END else Gravity.START))
-                        .apply { marginStart = dp(ctx, 4); marginEnd = dp(ctx, 4) },
+                        .apply { marginStart = dp(ctx, 3); marginEnd = dp(ctx, 3) },
                 )
             }
-            addView(track, lp(dp(ctx, 42), dp(ctx, 24), start = dp(ctx, 10)))
+            addView(track, lp(dp(ctx, 44), dp(ctx, 26), start = dp(ctx, 10)))
         }
 
     fun optionsSheet(activity: Activity, title: String, options: List<Option>): Dialog {

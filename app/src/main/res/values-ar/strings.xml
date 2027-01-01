@@ -12,6 +12,7 @@
     <string name="save">حفظ</string>
     <string name="delete">حذف</string>
     <string name="refresh">تحديث</string>
+    <string name="share">مشاركة</string>
     <string name="settings">الإعدادات</string>
     <string name="search">بحث</string>
     <string name="add">إضافة</string>
@@ -20,7 +21,7 @@
     <string name="loading">جارٍ تحديث الطقس…</string>
     <string name="offline_cached">غير متصل · عرض آخر بيانات محفوظة</string>
     <string name="updated_at">آخر تحديث %1$s</string>
-    <string name="no_data">لا توجد بيانات طقس بعد. اضغط تحديث.</string>
+    <string name="no_data">لا توجد بيانات طقس بعد. اسحب للأسفل أو اضغط تحديث.</string>
     <string name="current_location">الموقع الحالي</string>
     <string name="location_unavailable">الموقع غير متاح</string>
     <string name="location_permission_hint">اسمح بالوصول للموقع لتحديد مدينتك تلقائياً.</string>
@@ -30,16 +31,50 @@
     <string name="hi_lo">العظمى %1$s  ·  الصغرى %2$s</string>
     <string name="high_short">ع</string>
     <string name="low_short">ص</string>
+    <string name="yesterday_warmer">↑ أدفأ من الأمس بـ %1$s</string>
+    <string name="yesterday_cooler">↓ أبرد من الأمس بـ %1$s</string>
+    <string name="yesterday_same">مثل الأمس تقريباً</string>
+
     <string name="humidity">الرطوبة</string>
+    <string name="dew_point">نقطة الندى %1$s</string>
     <string name="wind">الرياح</string>
+    <string name="gusts_label">الهبّات %1$s</string>
     <string name="uv_index">الأشعة فوق البنفسجية</string>
+    <string name="pressure">الضغط الجوي</string>
+    <string name="pressure_rising">مرتفع</string>
+    <string name="pressure_steady">مستقر</string>
+    <string name="pressure_falling">منخفض</string>
     <string name="visibility">مدى الرؤية</string>
+    <string name="cloud_cover">الغيوم</string>
+    <string name="rain_mm_label">%1$s مم</string>
     <string name="sunrise">الشروق</string>
     <string name="sunset">الغروب</string>
     <string name="km_unit">كم</string>
     <string name="kmh_unit">كم/س</string>
     <string name="ms_unit">م/ث</string>
+    <string name="mph_unit">ميل/س</string>
+    <string name="hpa_unit">هكتوباسكال</string>
+    <string name="inhg_unit">إنش زئبق</string>
     <string name="ug_m3">ميكروغرام/م³</string>
+
+    <string name="dp_dry">جاف</string>
+    <string name="dp_comfortable">مريح</string>
+    <string name="dp_pleasant">لطيف</string>
+    <string name="dp_sticky">لزج قليلاً</string>
+    <string name="dp_muggy">خانق</string>
+    <string name="dp_oppressive">رطوبة شديدة</string>
+
+    <string name="wind_calm">ساكنة</string>
+    <string name="wind_light">نسيم خفيف</string>
+    <string name="wind_moderate">معتدلة</string>
+    <string name="wind_fresh">نشطة</string>
+    <string name="wind_strong">قوية</string>
+    <string name="wind_gale">عاصفة</string>
+
+    <string name="vis_excellent">ممتازة</string>
+    <string name="vis_good">جيدة</string>
+    <string name="vis_hazy">ضباب خفيف/عوالق</string>
+    <string name="vis_poor">منخفضة</string>
 
     <string name="uv_low">منخفض</string>
     <string name="uv_moderate">معتدل</string>
@@ -49,12 +84,38 @@
 
     <string name="hourly_forecast">توقعات ٢٤ ساعة</string>
     <string name="chart_tap_hint">اضغط أو اسحب على المنحنى لاستعراض الساعة</string>
+    <string name="mode_temp">الحرارة</string>
+    <string name="mode_rain">الأمطار</string>
+    <string name="mode_wind">الرياح</string>
+    <string name="mode_uv">الأشعة</string>
+    <string name="mode_dust">الغبار</string>
     <string name="legend_temp">الحرارة</string>
     <string name="legend_rain">احتمال المطر</string>
     <string name="legend_sun">الشمس</string>
     <string name="daylight_remaining">متبقٍ %1$s</string>
     <string name="night_time">ليل</string>
     <string name="comfort_advisory_kicker">مؤشر الراحة والغبار</string>
+    <string name="best_outdoor_window">أفضل وقت: %1$s – %2$s</string>
+    <string name="act_exercise">المشي</string>
+    <string name="act_driving">القيادة</string>
+    <string name="act_car_wash">غسيل السيارة</string>
+    <string name="act_stargazing">النجوم</string>
+    <string name="act_good">مناسب</string>
+    <string name="act_fair">مقبول</string>
+    <string name="act_poor">غير مناسب</string>
+    <string name="act_reason_ideal">أجواء مريحة</string>
+    <string name="act_reason_heat">حرارة عالية</string>
+    <string name="act_reason_rain">فرصة مطر</string>
+    <string name="act_reason_dust">غبار</string>
+    <string name="act_reason_uv">أشعة قوية</string>
+    <string name="act_reason_vis">رؤية منخفضة</string>
+    <string name="act_reason_wind">رياح نشطة</string>
+    <string name="act_reason_clear_road">طرق واضحة</string>
+    <string name="act_reason_stay_clean">يبقى نظيفاً</string>
+    <string name="act_reason_clouds">سماء غائمة</string>
+    <string name="act_reason_bright_moon">قمر ساطع</string>
+    <string name="act_reason_clear_sky">سماء صافية</string>
+
     <string name="adv_severe_dust_title">موجة غبار شديدة</string>
     <string name="adv_severe_dust_body">أغلق النوافذ وتجنّب البقاء في الخارج.</string>
     <string name="adv_high_dust_title">غبار مرتفع — قلل النشاط الخارجي</string>
@@ -76,10 +137,15 @@
 
     <string name="astronomy_title">الشمس والقمر</string>
     <string name="daylight_length">ساعات النهار %1$s</string>
+    <string name="first_light">أول ضوء</string>
+    <string name="solar_noon">الزوال</string>
+    <string name="golden_hour">الساعة الذهبية</string>
     <string name="hour_short">س</string>
     <string name="min_short">د</string>
     <string name="moon_phase_label">طور القمر</string>
     <string name="moon_illumination">إضاءة %1$s</string>
+    <string name="moon_age_days">اليوم %1$s</string>
+    <string name="next_full_moon">البدر بعد %1$s يوم</string>
     <string name="moon_new">محاق</string>
     <string name="moon_waxing_crescent">هلال متزايد</string>
     <string name="moon_first_quarter">تربيع أول</string>
@@ -89,18 +155,43 @@
     <string name="moon_last_quarter">تربيع أخير</string>
     <string name="moon_waning_crescent">هلال متناقص</string>
 
-    <string name="morning_briefing_toggle">إيجاز الصباح (٠٧:٠٠)</string>
-    <string name="weather_alerts_toggle">تنبيهات الغبار والمطر</string>
+    <string name="detail_min">الأدنى</string>
+    <string name="detail_avg">المتوسط</string>
+    <string name="detail_max">الأعلى</string>
+    <string name="detail_trend_24h">تغير ٢٤ ساعة</string>
+    <string name="day_part_morning">الصباح</string>
+    <string name="day_part_afternoon">الظهيرة</string>
+    <string name="day_part_evening">المساء</string>
+    <string name="day_part_night">الليل</string>
+    <string name="day_hourly_curve">الحرارة بالساعة</string>
+    <string name="rain_chance">احتمال المطر</string>
+    <string name="max_uv">أعلى أشعة</string>
+    <string name="max_wind">أقصى رياح</string>
+    <string name="metric_hint_humidity">نقطة الندى توضح مدى إحساسك الفعلي بالرطوبة على الجلد.</string>
+    <string name="metric_hint_wind">هبّات الرياح تمثل أقوى دفعات سريعة فوق سرعة الرياح الثابتة.</string>
+    <string name="metric_hint_uv">تبلغ الأشعة ذروتها قرب الزوال؛ يُنصح بالبقاء في الظل فوق ٧.</string>
+    <string name="metric_hint_pressure">هبوط الضغط ينبئ برياح أو أمطار قادمة؛ وارتفاعه يدل على استقرار الأجواء.</string>
+    <string name="metric_hint_visibility">انخفاض الرؤية في الخليج ينتج عادةً عن عوالق ترابية أو ضباب.</string>
+    <string name="metric_hint_clouds">نسبة تغطية السماء بالغيوم في الوقت الحالي.</string>
+
+    <string name="morning_briefing_toggle">إيجاز الصباح</string>
+    <string name="briefing_time">وقت الإيجاز</string>
+    <string name="send_test_briefing">إرسال إيجاز تجريبي</string>
+    <string name="test_briefing_sent">تم إرسال الإيجاز التجريبي.</string>
+    <string name="weather_alerts_toggle">تنبيهات الغبار والمطر والحرارة</string>
     <string name="notif_channel_briefing">إيجاز الصباح</string>
-    <string name="notif_channel_briefing_desc">ملخص يومي اختياري للطقس الساعة ٠٧:٠٠ صباحاً</string>
-    <string name="notif_channel_alerts">تنبيهات الغبار والمطر</string>
-    <string name="notif_channel_alerts_desc">تنبيهات اختيارية عند ارتفاع الغبار (PM10 &gt; 150) أو فرصة المطر</string>
+    <string name="notif_channel_briefing_desc">ملخص يومي اختياري للطقس</string>
+    <string name="notif_channel_alerts">تنبيهات الطقس الشديد</string>
+    <string name="notif_channel_alerts_desc">تنبيهات اختيارية عند ارتفاع الغبار أو فرصة المطر أو الحرارة الشديدة</string>
     <string name="notif_briefing_title">طقس اليوم في %1$s</string>
     <string name="notif_briefing_body">%1$s · العظمى %2$s / الصغرى %3$s</string>
     <string name="notif_dust_title">تنبيه غبار مرتفع · %1$s</string>
     <string name="notif_dust_body">بلغ تركيز PM10 نحو %1$s ميكروغرام/م³. يُفضّل تقليل الخروج.</string>
     <string name="notif_rain_title">تنبيه أمطار · %1$s</string>
     <string name="notif_rain_body">وصلت احتمالية المطر إلى %1$s خلال الساعات القادمة.</string>
+    <string name="notif_heat_title">تنبيه حرارة شديدة · %1$s</string>
+    <string name="notif_heat_body">وصلت الحرارة المحسوسة إلى %1$s. أكثر من شرب الماء وتجنّب الشمس.</string>
+
     <string name="daily_forecast">توقعات ٧ أيام</string>
     <string name="air_quality_title">الغبار وجودة الهواء</string>
     <string name="aqi_eu_label">مؤشر أوروبا</string>
@@ -108,6 +199,10 @@
     <string name="pm10_label">PM10</string>
     <string name="pm25_label">PM2.5</string>
     <string name="dust_label">الغبار</string>
+    <string name="ozone_label">O₃</string>
+    <string name="no2_label">NO₂</string>
+    <string name="dust_forecast_24h">توقعات الغبار خلال ٢٤ ساعة</string>
+    <string name="dust_peak_at">الذروة %1$s عند %2$s</string>
     <string name="aqi_good">ممتازة</string>
     <string name="aqi_fair">جيدة</string>
     <string name="aqi_moderate">معتدلة</string>
@@ -119,7 +214,9 @@
     <string name="dust_advisory_high">مستوى غبار مرتفع؛ يُفضّل تقليل الأنشطة الطويلة في الخارج.</string>
     <string name="dust_advisory_severe">موجة غبار شديدة؛ أغلق النوافذ وارتدِ كمامة عند الخروج.</string>
 
-    <string name="cities_title">المدن</string>
+    <string name="cities_title">طقس العالم</string>
+    <string name="popular_cities">مدن شائعة</string>
+    <string name="move_up">نقل للأعلى</string>
     <string name="search_city_hint">ابحث عن مدينة بالعربية أو الإنجليزية…</string>
     <string name="search_results">نتائج البحث</string>
     <string name="saved_cities">المدن المحفوظة</string>
@@ -132,6 +229,7 @@
 
     <string name="temp_unit">وحدة الحرارة</string>
     <string name="wind_unit">وحدة سرعة الرياح</string>
+    <string name="pressure_unit">وحدة الضغط الجوي</string>
     <string name="numeral_style">الأرقام</string>
     <string name="numerals_western">غربية (123)</string>
     <string name="numerals_arabic">عربية هندية (١٢٣)</string>

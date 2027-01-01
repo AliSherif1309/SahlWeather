@@ -6,15 +6,34 @@ import android.content.ComponentName
 import android.content.Context
 import android.view.View
 import android.widget.RemoteViews
+import java.util.concurrent.Executors
 
 /**
  * Slim 4x1 SahlOS Home Screen Bar Widget.
- * Shows current icon, temperature, city, condition/feels-like, AQI/dust pill, and H/L.
+ * Immediately renders cache, then silently refreshes in the background if stale (> 25 min).
  */
 class WeatherCompactWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
         for (id in widgetIds) {
             updateOne(context, manager, id)
+        }
+        val appCtx = context.applicationContext
+        val cities = WeatherRepository.loadCities(appCtx)
+        val activeId = WeatherRepository.activeCityId(appCtx)
+        val city = cities.firstOrNull { it.id == activeId } ?: cities.first()
+        val cached = WeatherRepository.loadCachedWeather(appCtx, city.id)
+        if (cached == null || System.currentTimeMillis() - cached.fetchedAtMillis > 25L * 60L * 1000L) {
+            val pendingResult = goAsync()
+            Executors.newSingleThreadExecutor().execute {
+                try {
+                    val fresh = WeatherRepository.fetchWeatherQuick(appCtx, city).getOrNull()
+                    if (fresh != null) {
+                        WeatherWidgetProvider.updateAll(appCtx)
+                    }
+                } finally {
+                    pendingResult.finish()
+                }
+            }
         }
     }
 

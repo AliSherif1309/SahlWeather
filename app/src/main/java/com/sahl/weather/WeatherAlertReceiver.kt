@@ -6,26 +6,39 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import java.util.Calendar
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
  * Pure-platform AlarmManager scheduler & receiver for optional:
- * 1) Daily 07:00 Morning Weather Briefing (OFF by default)
- * 2) High-Dust (PM10 > 150) & Rain (> 60%) Alerts (OFF by default)
+ * 1) Daily Morning Weather Briefing at user's chosen hour (OFF by default)
+ * 2) High-Dust (PM10 > 150), Rain (> 60%), & Extreme Heat (>= 44°C feels-like) Alerts (OFF by default)
  */
 class WeatherAlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_MORNING_BRIEFING) return
         if (!SahlUi.morningBriefingEnabled(context)) return
 
-        val cities = WeatherRepository.loadCities(context)
-        val activeId = WeatherRepository.activeCityId(context)
-        val city = cities.firstOrNull { it.id == activeId } ?: cities.first()
-        val cached = WeatherRepository.loadCachedWeather(context, city.id)
-        if (cached != null) {
-            postMorningBriefing(context, city, cached)
+        val appCtx = context.applicationContext
+        val pendingResult = goAsync()
+        Executors.newSingleThreadExecutor().execute {
+            try {
+                val cities = WeatherRepository.loadCities(appCtx)
+                val activeId = WeatherRepository.activeCityId(appCtx)
+                val city = cities.firstOrNull { it.id == activeId } ?: cities.first()
+                val fresh = WeatherRepository.fetchWeatherQuick(appCtx, city).getOrNull()
+                val wx = fresh ?: WeatherRepository.loadCachedWeather(appCtx, city.id)
+                if (wx != null) {
+                    postMorningBriefing(appCtx, city, wx)
+                    if (fresh != null) {
+                        checkAndNotifyAlerts(appCtx, city, fresh)
+                    }
+                }
+                scheduleNextBriefing(appCtx)
+            } finally {
+                pendingResult.finish()
+            }
         }
-        scheduleNextBriefing(context)
     }
 
     companion object {
@@ -33,6 +46,7 @@ class WeatherAlertReceiver : BroadcastReceiver() {
         private const val REQ_BRIEFING = 7201
         private const val PREF_LAST_DUST_MS = "last_dust_alert_ms"
         private const val PREF_LAST_RAIN_MS = "last_rain_alert_ms"
+        private const val PREF_LAST_HEAT_MS = "last_heat_alert_ms"
 
         fun scheduleNextBriefing(context: Context) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -40,8 +54,9 @@ class WeatherAlertReceiver : BroadcastReceiver() {
             am.cancel(pi)
             if (!SahlUi.morningBriefingEnabled(context)) return
 
+            val hour = SahlUi.briefingHour(context).coerceIn(5, 11)
             val cal = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, WeatherAstronomy.BRIEFING_HOUR)
+                set(Calendar.HOUR_OF_DAY, hour)
                 set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
@@ -107,10 +122,12 @@ class WeatherAlertReceiver : BroadcastReceiver() {
                 nowMillis = now,
                 lastDustAlertMillis = p.getLong(PREF_LAST_DUST_MS, 0L),
                 lastRainAlertMillis = p.getLong(PREF_LAST_RAIN_MS, 0L),
+                lastHeatAlertMillis = p.getLong(PREF_LAST_HEAT_MS, 0L),
             )
             val localized = SahlUi.localize(context)
             val arabic = SahlUi.isArabic(localized)
             val numerals = SahlUi.numeralStyle(context)
+            val unit = SahlUi.tempUnit(context)
 
             if (trigger.shouldNotifyDust) {
                 val pm10Str = WeatherMath.formatNumerals(trigger.peakPm10.roundToInt().toString(), numerals)
@@ -140,6 +157,21 @@ class WeatherAlertReceiver : BroadcastReceiver() {
                     iconRes = R.drawable.ic_wx_rain,
                 )
                 p.edit().putLong(PREF_LAST_RAIN_MS, now).apply()
+            }
+
+            if (trigger.shouldNotifyHeat) {
+                val feelsStr = WeatherMath.formatTempValue(trigger.peakFeelsLikeC, unit, numerals)
+                SahlNotif.notifySafe(
+                    ctx = context,
+                    id = SahlNotif.NOTIF_ID_HEAT,
+                    channelId = SahlNotif.CHANNEL_ALERTS,
+                    title = localized.getString(R.string.notif_heat_title, city.displayName(arabic)),
+                    body = localized.getString(R.string.notif_heat_body, feelsStr),
+                    pillText = feelsStr,
+                    amber = true,
+                    iconRes = R.drawable.ic_temp,
+                )
+                p.edit().putLong(PREF_LAST_HEAT_MS, now).apply()
             }
         }
     }

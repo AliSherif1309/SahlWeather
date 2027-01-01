@@ -1,5 +1,6 @@
 package com.sahl.weather
 
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -9,7 +10,8 @@ import kotlin.math.sqrt
 
 /**
  * Pure-JVM weather math, WMO mapping, AQI/UV classification, numeral shaping,
- * and GPS city-name fallback guard. No Android framework dependencies.
+ * Beaufort/dew-point/visibility descriptors, city local clock, and GPS guard.
+ * No Android framework dependencies.
  */
 object WeatherMath {
     const val CITY_CACHE_GUARD_KM = 25.0
@@ -29,14 +31,92 @@ object WeatherMath {
     }
 
     fun kmhToMs(kmh: Double): Double = kmh / 3.6
+    fun kmhToMph(kmh: Double): Double = kmh * 0.621371
 
     fun formatWindValue(kmh: Double, unit: WindUnit, style: NumeralStyle): String {
-        val raw = if (unit == WindUnit.MS) {
-            String.format(java.util.Locale.US, "%.1f", kmhToMs(kmh))
-        } else {
-            kmh.roundToInt().toString()
+        val raw = when (unit) {
+            WindUnit.MS -> String.format(Locale.US, "%.1f", kmhToMs(kmh))
+            WindUnit.MPH -> kmhToMph(kmh).roundToInt().toString()
+            WindUnit.KMH -> kmh.roundToInt().toString()
         }
         return formatNumerals(raw, style)
+    }
+
+    fun hpaToInHg(hpa: Double): Double = hpa * 0.02953
+
+    fun formatPressureValue(hpa: Double, unit: PressureUnit, style: NumeralStyle): String {
+        val raw = if (unit == PressureUnit.INHG) {
+            String.format(Locale.US, "%.2f", hpaToInHg(hpa))
+        } else {
+            hpa.roundToInt().toString()
+        }
+        return formatNumerals(raw, style)
+    }
+
+    fun formatPrecipMm(mm: Double, style: NumeralStyle): String {
+        val safe = mm.coerceAtLeast(0.0)
+        val raw = if (safe < 0.05) "0" else if (safe < 10.0) String.format(Locale.US, "%.1f", safe) else safe.roundToInt().toString()
+        return formatNumerals(raw, style)
+    }
+
+    fun dewPointComfortKey(dewPointC: Double): String = when {
+        dewPointC < 10.0 -> "dp_dry"
+        dewPointC < 16.0 -> "dp_comfortable"
+        dewPointC < 19.0 -> "dp_pleasant"
+        dewPointC < 22.0 -> "dp_sticky"
+        dewPointC < 25.0 -> "dp_muggy"
+        else -> "dp_oppressive"
+    }
+
+    fun beaufortKey(windKmh: Double): String = when {
+        windKmh < 5.0 -> "wind_calm"
+        windKmh < 20.0 -> "wind_light"
+        windKmh < 39.0 -> "wind_moderate"
+        windKmh < 50.0 -> "wind_fresh"
+        windKmh < 62.0 -> "wind_strong"
+        else -> "wind_gale"
+    }
+
+    fun visibilityStatusKey(meters: Double): String = when {
+        meters >= 10000.0 -> "vis_excellent"
+        meters >= 6000.0 -> "vis_good"
+        meters >= 3000.0 -> "vis_hazy"
+        else -> "vis_poor"
+    }
+
+    fun formatCityLocalTime(nowUtcMillis: Long, utcOffsetSeconds: Int, style: NumeralStyle): String {
+        val totalMinutes = ((nowUtcMillis / 60_000L) + (utcOffsetSeconds / 60L))
+        val modDay = (((totalMinutes % 1440L) + 1440L) % 1440L).toInt()
+        val hh = modDay / 60
+        val mm = modDay % 60
+        return formatNumerals(String.format(Locale.US, "%02d:%02d", hh, mm), style)
+    }
+
+    fun formatShareSummary(
+        cityName: String,
+        conditionLabel: String,
+        tempStr: String,
+        feelsStr: String,
+        hiStr: String,
+        loStr: String,
+        humidityStr: String,
+        windStr: String,
+        aqiSummary: String?,
+        arabic: Boolean,
+    ): String = buildString {
+        if (arabic) {
+            append("$cityName — $tempStr ($conditionLabel)\n")
+            append("المحسوسة: $feelsStr · العظمى: $hiStr · الصغرى: $loStr\n")
+            append("الرطوبة: $humidityStr · الرياح: $windStr")
+            if (!aqiSummary.isNullOrBlank()) append("\nجودة الهواء: $aqiSummary")
+            append("\n— سهل للطقس")
+        } else {
+            append("$cityName — $tempStr ($conditionLabel)\n")
+            append("Feels like: $feelsStr · H: $hiStr · L: $loStr\n")
+            append("Humidity: $humidityStr · Wind: $windStr")
+            if (!aqiSummary.isNullOrBlank()) append("\nAir Quality: $aqiSummary")
+            append("\n— Sahl Weather")
+        }
     }
 
     fun formatNumerals(input: String, style: NumeralStyle): String {
@@ -107,7 +187,7 @@ object WeatherMath {
     }
 
     fun formatCoords(lat: Double, lon: Double): String =
-        String.format(java.util.Locale.US, "%.2f, %.2f", lat, lon)
+        String.format(Locale.US, "%.2f, %.2f", lat, lon)
 
     /**
      * Maps Open-Meteo WMO weather interpretation codes to SahlWeather condition metadata.

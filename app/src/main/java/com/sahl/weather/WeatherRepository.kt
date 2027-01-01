@@ -17,7 +17,7 @@ import java.util.Locale
 
 /**
  * Pure platform networking (HttpURLConnection + org.json), offline forecast caching,
- * multi-city storage, and optional GPS detection with 25 km city-name caching guard.
+ * multi-city storage, popular bilingual Gulf/World cities, and optional GPS detection.
  */
 object WeatherRepository {
     private const val PREFS_DATA = "sahl_weather_data"
@@ -38,6 +38,25 @@ object WeatherRepository {
         latitude = 24.7136,
         longitude = 46.6753,
         isGps = false,
+    )
+
+    val POPULAR_CITIES: List<SavedCity> = listOf(
+        DEFAULT_CITY,
+        SavedCity("pop_jeddah", "Jeddah", "جدة", "Saudi Arabia", 21.4858, 39.1925),
+        SavedCity("pop_makkah", "Makkah", "مكة المكرمة", "Saudi Arabia", 21.3891, 39.8579),
+        SavedCity("pop_madinah", "Madinah", "المدينة المنورة", "Saudi Arabia", 24.5247, 39.5692),
+        SavedCity("pop_dammam", "Dammam", "الدمام", "Saudi Arabia", 26.4207, 50.0888),
+        SavedCity("pop_abha", "Abha", "أبها", "Saudi Arabia", 18.2164, 42.5053),
+        SavedCity("pop_dubai", "Dubai", "دبي", "UAE", 25.2048, 55.2708),
+        SavedCity("pop_doha", "Doha", "الدوحة", "Qatar", 25.2854, 51.5310),
+        SavedCity("pop_kuwait", "Kuwait City", "الكويت", "Kuwait", 29.3759, 47.9774),
+        SavedCity("pop_muscat", "Muscat", "مسقط", "Oman", 23.5880, 58.3829),
+        SavedCity("pop_manama", "Manama", "المنامة", "Bahrain", 26.2285, 50.5860),
+        SavedCity("pop_cairo", "Cairo", "القاهرة", "Egypt", 30.0444, 31.2357),
+        SavedCity("pop_amman", "Amman", "عمّان", "Jordan", 31.9454, 35.9284),
+        SavedCity("pop_istanbul", "Istanbul", "إسطنبول", "Turkey", 41.0082, 28.9784),
+        SavedCity("pop_london", "London", "لندن", "UK", 51.5072, -0.1276),
+        SavedCity("pop_tokyo", "Tokyo", "طوكيو", "Japan", 35.6762, 139.6503),
     )
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS_DATA, Context.MODE_PRIVATE)
@@ -107,6 +126,19 @@ object WeatherRepository {
             setActiveCityId(c, finalList.first().id)
         }
         return finalList
+    }
+
+    /** Moves a city one slot upward in saved order, keeping GPS pinned at index 0 if present. */
+    fun moveCityUp(c: Context, cityId: String): List<SavedCity> {
+        val list = loadCities(c).toMutableList()
+        val idx = list.indexOfFirst { it.id == cityId }
+        val minIdx = if (list.firstOrNull()?.isGps == true) 1 else 0
+        if (idx > minIdx) {
+            val item = list.removeAt(idx)
+            list.add(idx - 1, item)
+            saveCities(c, list)
+        }
+        return list
     }
 
     fun addOrSelectCity(c: Context, city: SavedCity): Pair<List<SavedCity>, Boolean> {
@@ -209,24 +241,29 @@ object WeatherRepository {
             ?: a.adminArea?.takeIf { it.isNotBlank() }
     }.getOrNull()
 
-    fun fetchWeather(c: Context, city: SavedCity): Result<CityWeather> = runCatching {
+    fun fetchWeather(c: Context, city: SavedCity): Result<CityWeather> = fetchWeatherInternal(c, city, 9000)
+
+    fun fetchWeatherQuick(c: Context, city: SavedCity): Result<CityWeather> = fetchWeatherInternal(c, city, 5000)
+
+    private fun fetchWeatherInternal(c: Context, city: SavedCity, timeoutMs: Int): Result<CityWeather> = runCatching {
         val lat = String.format(Locale.US, "%.4f", city.latitude)
         val lon = String.format(Locale.US, "%.4f", city.longitude)
 
         val forecastUrl = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m" +
-            "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,visibility,uv_index" +
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max" +
-            "&timezone=auto&forecast_days=7"
+            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,dew_point_2m,pressure_msl,cloud_cover,precipitation" +
+            "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,precipitation_probability,precipitation,visibility,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,pressure_msl" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,uv_index_max,wind_speed_10m_max,wind_gusts_10m_max" +
+            "&timezone=auto&forecast_days=7&past_days=1"
 
         val aqiUrl = "https://air-quality-api.open-meteo.com/v1/air-quality" +
             "?latitude=$lat&longitude=$lon" +
-            "&current=european_aqi,us_aqi,pm10,pm2_5,dust" +
-            "&timezone=auto"
+            "&current=european_aqi,us_aqi,pm10,pm2_5,dust,ozone,nitrogen_dioxide" +
+            "&hourly=us_aqi,pm10,pm2_5,dust" +
+            "&timezone=auto&forecast_days=2"
 
-        val forecastJson = httpGet(forecastUrl)
-        val aqi = runCatching { OpenMeteoParser.parseAirQuality(httpGet(aqiUrl)) }.getOrNull()
+        val forecastJson = httpGet(forecastUrl, timeoutMs)
+        val aqi = runCatching { OpenMeteoParser.parseAirQuality(httpGet(aqiUrl, timeoutMs)) }.getOrNull()
         val parsed = OpenMeteoParser.parseForecast(city.id, forecastJson, aqi)
         saveCachedWeather(c, parsed)
         parsed
@@ -235,14 +272,14 @@ object WeatherRepository {
     fun searchCities(query: String, lang: String): Result<List<GeocodingResult>> = runCatching {
         val encoded = URLEncoder.encode(query.trim(), "UTF-8")
         val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=10&language=$lang&format=json"
-        OpenMeteoParser.parseGeocoding(httpGet(url))
+        OpenMeteoParser.parseGeocoding(httpGet(url, 9000))
     }
 
-    private fun httpGet(url: String): String {
+    private fun httpGet(url: String, timeoutMs: Int): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 9000
-            readTimeout = 9000
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
             setRequestProperty("User-Agent", "SahlWeather-Android/${BuildConfig.VERSION_NAME}")
         }
         return try {

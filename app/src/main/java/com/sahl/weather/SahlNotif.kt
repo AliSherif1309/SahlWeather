@@ -25,6 +25,7 @@ object SahlNotif {
     const val NOTIF_ID_BRIEFING = 7101
     const val NOTIF_ID_DUST = 7102
     const val NOTIF_ID_RAIN = 7103
+    const val NOTIF_ID_HEAT = 7104
 
     fun hasPermission(ctx: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= 33) {

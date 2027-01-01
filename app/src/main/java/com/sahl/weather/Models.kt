@@ -1,7 +1,10 @@
 package com.sahl.weather
 
 enum class TempUnit { CELSIUS, FAHRENHEIT }
-enum class WindUnit { KMH, MS }
+enum class WindUnit { KMH, MS, MPH }
+enum class PressureUnit { HPA, INHG }
+enum class PressureTrend { RISING, STEADY, FALLING }
+enum class HourlyChartMode { TEMP, RAIN, WIND, UV, DUST }
 enum class NumeralStyle { WESTERN, ARABIC_INDIC }
 
 data class SavedCity(
@@ -59,6 +62,13 @@ data class CurrentWeather(
     val todayHighC: Double,
     val todayLowC: Double,
     val timeIso: String,
+    val dewPointC: Double = 0.0,
+    val pressureMslHpa: Double = 1013.0,
+    val pressureTrend: PressureTrend = PressureTrend.STEADY,
+    val windGustsKmh: Double = 0.0,
+    val cloudCoverPercent: Int = 0,
+    val precipMm: Double = 0.0,
+    val yesterdayTempDeltaC: Double? = null,
 )
 
 data class HourlyForecast(
@@ -67,6 +77,15 @@ data class HourlyForecast(
     val weatherCode: Int,
     val isDay: Boolean,
     val precipProbPercent: Int,
+    val feelsLikeC: Double = tempC,
+    val humidityPercent: Int = 0,
+    val windSpeedKmh: Double = 0.0,
+    val windDirectionDeg: Int = 0,
+    val windGustsKmh: Double = 0.0,
+    val precipMm: Double = 0.0,
+    val uvIndex: Double = 0.0,
+    val cloudCoverPercent: Int = 0,
+    val pressureHpa: Double = 1013.0,
 )
 
 data class DailyForecast(
@@ -77,6 +96,20 @@ data class DailyForecast(
     val precipProbPercent: Int,
     val sunriseIso: String,
     val sunsetIso: String,
+    val feelsLikeHighC: Double = highC,
+    val feelsLikeLowC: Double = lowC,
+    val uvIndexMax: Double = 0.0,
+    val windSpeedMaxKmh: Double = 0.0,
+    val windGustsMaxKmh: Double = 0.0,
+    val precipSumMm: Double = 0.0,
+)
+
+data class HourlyAirQuality(
+    val timeIso: String,
+    val usAqi: Int?,
+    val pm10: Double?,
+    val pm25: Double?,
+    val dust: Double?,
 )
 
 data class AirQuality(
@@ -85,6 +118,9 @@ data class AirQuality(
     val pm10: Double?,
     val pm25: Double?,
     val dust: Double?,
+    val ozone: Double? = null,
+    val nitrogenDioxide: Double? = null,
+    val hourly: List<HourlyAirQuality> = emptyList(),
 )
 
 data class CityWeather(
@@ -95,4 +131,6 @@ data class CityWeather(
     val hourly: List<HourlyForecast>,
     val daily: List<DailyForecast>,
     val airQuality: AirQuality?,
+    val utcOffsetSeconds: Int = 0,
+    val extendedHourly: List<HourlyForecast> = emptyList(),
 )

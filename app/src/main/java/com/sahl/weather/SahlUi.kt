@@ -93,11 +93,20 @@ object SahlUi {
     fun setTempUnit(c: Context, u: TempUnit) =
         prefs(c).edit().putString("temp_unit", if (u == TempUnit.FAHRENHEIT) "F" else "C").apply()
 
-    fun windUnit(c: Context): WindUnit =
-        if (prefs(c).getString("wind_unit", "KMH") == "MS") WindUnit.MS else WindUnit.KMH
+    fun windUnit(c: Context): WindUnit = when (prefs(c).getString("wind_unit", "KMH")) {
+        "MS" -> WindUnit.MS
+        "MPH" -> WindUnit.MPH
+        else -> WindUnit.KMH
+    }
 
     fun setWindUnit(c: Context, u: WindUnit) =
-        prefs(c).edit().putString("wind_unit", if (u == WindUnit.MS) "MS" else "KMH").apply()
+        prefs(c).edit().putString("wind_unit", u.name).apply()
+
+    fun pressureUnit(c: Context): PressureUnit =
+        if (prefs(c).getString("pressure_unit", "HPA") == "INHG") PressureUnit.INHG else PressureUnit.HPA
+
+    fun setPressureUnit(c: Context, u: PressureUnit) =
+        prefs(c).edit().putString("pressure_unit", u.name).apply()
 
     fun numeralStyle(c: Context): NumeralStyle {
         val stored = prefs(c).getString("numerals", null)
@@ -114,6 +123,10 @@ object SahlUi {
     fun morningBriefingEnabled(c: Context): Boolean = prefs(c).getBoolean("notif_briefing", false)
     fun setMorningBriefingEnabled(c: Context, enabled: Boolean) =
         prefs(c).edit().putBoolean("notif_briefing", enabled).apply()
+
+    fun briefingHour(c: Context): Int = prefs(c).getInt("briefing_hour", WeatherAstronomy.BRIEFING_HOUR)
+    fun setBriefingHour(c: Context, hour: Int) =
+        prefs(c).edit().putInt("briefing_hour", hour.coerceIn(5, 11)).apply()
 
     fun weatherAlertsEnabled(c: Context): Boolean = prefs(c).getBoolean("notif_alerts", false)
     fun setWeatherAlertsEnabled(c: Context, enabled: Boolean) =
@@ -255,17 +268,17 @@ object SahlUi {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun iconButton(ctx: Context, res: Int, desc: String, p: Palette, tint: Int = p.ink, onClick: () -> Unit) =
+    fun iconButton(ctx: Context, res: Int, desc: String, p: Palette, tint: Int = p.ink, sizeDp: Int = 42, onClick: () -> Unit) =
         ImageView(ctx).apply {
             setImageResource(res)
             imageTintList = ColorStateList.valueOf(tint)
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = desc
-            background = ripple(null, p.green, dp(ctx, 22))
+            background = ripple(null, p.green, dp(ctx, sizeDp / 2))
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 44), dp(ctx, 44))
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, sizeDp), dp(ctx, sizeDp))
         }
 
     fun pillButton(
@@ -408,6 +421,67 @@ object SahlUi {
         "uv_high" -> ctx.getString(R.string.uv_high)
         "uv_very_high" -> ctx.getString(R.string.uv_very_high)
         else -> ctx.getString(R.string.uv_extreme)
+    }
+
+    fun dewPointComfortLabel(ctx: Context, dpC: Double): String = when (WeatherMath.dewPointComfortKey(dpC)) {
+        "dp_dry" -> ctx.getString(R.string.dp_dry)
+        "dp_comfortable" -> ctx.getString(R.string.dp_comfortable)
+        "dp_pleasant" -> ctx.getString(R.string.dp_pleasant)
+        "dp_sticky" -> ctx.getString(R.string.dp_sticky)
+        "dp_muggy" -> ctx.getString(R.string.dp_muggy)
+        else -> ctx.getString(R.string.dp_oppressive)
+    }
+
+    fun beaufortLabel(ctx: Context, windKmh: Double): String = when (WeatherMath.beaufortKey(windKmh)) {
+        "wind_calm" -> ctx.getString(R.string.wind_calm)
+        "wind_light" -> ctx.getString(R.string.wind_light)
+        "wind_moderate" -> ctx.getString(R.string.wind_moderate)
+        "wind_fresh" -> ctx.getString(R.string.wind_fresh)
+        "wind_strong" -> ctx.getString(R.string.wind_strong)
+        else -> ctx.getString(R.string.wind_gale)
+    }
+
+    fun visibilityStatusLabel(ctx: Context, meters: Double): String = when (WeatherMath.visibilityStatusKey(meters)) {
+        "vis_excellent" -> ctx.getString(R.string.vis_excellent)
+        "vis_good" -> ctx.getString(R.string.vis_good)
+        "vis_hazy" -> ctx.getString(R.string.vis_hazy)
+        else -> ctx.getString(R.string.vis_poor)
+    }
+
+    fun pressureTrendLabel(ctx: Context, trend: PressureTrend): String = when (trend) {
+        PressureTrend.RISING -> "↑ ${ctx.getString(R.string.pressure_rising)}"
+        PressureTrend.FALLING -> "↓ ${ctx.getString(R.string.pressure_falling)}"
+        PressureTrend.STEADY -> "→ ${ctx.getString(R.string.pressure_steady)}"
+    }
+
+    fun activityTitle(ctx: Context, kind: String): String = when (kind) {
+        "exercise" -> ctx.getString(R.string.act_exercise)
+        "driving" -> ctx.getString(R.string.act_driving)
+        "car_wash" -> ctx.getString(R.string.act_car_wash)
+        else -> ctx.getString(R.string.act_stargazing)
+    }
+
+    fun activityReason(ctx: Context, key: String): String = when (key) {
+        "act_reason_heat" -> ctx.getString(R.string.act_reason_heat)
+        "act_reason_rain" -> ctx.getString(R.string.act_reason_rain)
+        "act_reason_dust" -> ctx.getString(R.string.act_reason_dust)
+        "act_reason_uv" -> ctx.getString(R.string.act_reason_uv)
+        "act_reason_vis" -> ctx.getString(R.string.act_reason_vis)
+        "act_reason_wind" -> ctx.getString(R.string.act_reason_wind)
+        "act_reason_clear_road" -> ctx.getString(R.string.act_reason_clear_road)
+        "act_reason_stay_clean" -> ctx.getString(R.string.act_reason_stay_clean)
+        "act_reason_clouds" -> ctx.getString(R.string.act_reason_clouds)
+        "act_reason_bright_moon" -> ctx.getString(R.string.act_reason_bright_moon)
+        "act_reason_clear_sky" -> ctx.getString(R.string.act_reason_clear_sky)
+        else -> ctx.getString(R.string.act_reason_ideal)
+    }
+
+    fun chartModeLabel(ctx: Context, mode: HourlyChartMode): String = when (mode) {
+        HourlyChartMode.TEMP -> ctx.getString(R.string.mode_temp)
+        HourlyChartMode.RAIN -> ctx.getString(R.string.mode_rain)
+        HourlyChartMode.WIND -> ctx.getString(R.string.mode_wind)
+        HourlyChartMode.UV -> ctx.getString(R.string.mode_uv)
+        HourlyChartMode.DUST -> ctx.getString(R.string.mode_dust)
     }
 
     fun advisoryTitle(ctx: Context, key: String): String = when (key) {
@@ -569,7 +643,7 @@ object SahlUi {
         sheet.addView(label(activity, title, p, 18f, bold = true, color = p.ink).apply {
             setPadding(dp(activity, 4), 0, dp(activity, 4), dp(activity, 8))
         })
-        val maxH = (activity.resources.displayMetrics.heightPixels * 0.75f).toInt()
+        val maxH = (activity.resources.displayMetrics.heightPixels * 0.78f).toInt()
         sheet.addView(MaxHeightScrollView(activity, maxH).apply { addView(content) }, lp())
         if (actions.isNotEmpty()) sheet.addView(actionsRow(activity, dialog, actions, p), lp(top = dp(activity, 12)))
         val base = dp(activity, 16)
@@ -615,25 +689,51 @@ object SahlUi {
         setOnClickListener { onClick() }
     }
 
-    fun toggleRow(ctx: Context, p: Palette, text: String, iconRes: Int, checked: Boolean, onClick: () -> Unit): LinearLayout =
-        sheetRow(ctx, p, text, iconRes, onClick = onClick).apply {
-            val thumb = dp(ctx, 18)
-            val strokePx = (1.5f * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(1)
-            val track = FrameLayout(ctx).apply {
-                background = shape(
-                    if (checked) p.green else p.offTrack,
-                    dp(ctx, 14),
-                    if (checked) strokePx else 0,
-                    if (checked) p.gold else Color.TRANSPARENT,
-                )
-                addView(
-                    View(ctx).apply { background = oval(Color.WHITE) },
-                    FrameLayout.LayoutParams(thumb, thumb, Gravity.CENTER_VERTICAL or (if (checked) Gravity.END else Gravity.START))
-                        .apply { marginStart = dp(ctx, 3); marginEnd = dp(ctx, 3) },
-                )
+    /**
+     * Toggle row that updates its thumb/track visually IN PLACE without dismissing/recreating the dialog.
+     */
+    fun toggleRowInPlace(
+        ctx: Context,
+        p: Palette,
+        text: String,
+        iconRes: Int,
+        initialChecked: Boolean,
+        onToggle: (Boolean) -> Unit,
+    ): LinearLayout {
+        var checked = initialChecked
+        val thumbSize = dp(ctx, 18)
+        val strokePx = (1.5f * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val thumbView = View(ctx).apply { background = oval(Color.WHITE) }
+        val track = FrameLayout(ctx)
+
+        fun applyToggleVisual() {
+            track.background = shape(
+                if (checked) p.green else p.offTrack,
+                dp(ctx, 14),
+                if (checked) strokePx else 0,
+                if (checked) p.gold else Color.TRANSPARENT,
+            )
+            thumbView.layoutParams = FrameLayout.LayoutParams(
+                thumbSize,
+                thumbSize,
+                Gravity.CENTER_VERTICAL or (if (checked) Gravity.END else Gravity.START),
+            ).apply {
+                marginStart = dp(ctx, 3)
+                marginEnd = dp(ctx, 3)
             }
+        }
+
+        track.addView(thumbView)
+        applyToggleVisual()
+
+        return sheetRow(ctx, p, text, iconRes) {
+            checked = !checked
+            applyToggleVisual()
+            onToggle(checked)
+        }.apply {
             addView(track, lp(dp(ctx, 44), dp(ctx, 26), start = dp(ctx, 10)))
         }
+    }
 
     fun optionsSheet(activity: Activity, title: String, options: List<Option>): Dialog {
         val p = palette(activity)

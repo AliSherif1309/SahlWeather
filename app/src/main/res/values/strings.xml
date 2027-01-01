@@ -12,6 +12,7 @@
     <string name="save">Save</string>
     <string name="delete">Delete</string>
     <string name="refresh">Refresh</string>
+    <string name="share">Share</string>
     <string name="settings">Settings</string>
     <string name="search">Search</string>
     <string name="add">Add</string>
@@ -30,16 +31,50 @@
     <string name="hi_lo">H %1$s  ·  L %2$s</string>
     <string name="high_short">H</string>
     <string name="low_short">L</string>
+    <string name="yesterday_warmer">↑ %1$s warmer than yesterday</string>
+    <string name="yesterday_cooler">↓ %1$s cooler than yesterday</string>
+    <string name="yesterday_same">Same as yesterday</string>
+
     <string name="humidity">Humidity</string>
+    <string name="dew_point">Dew Point %1$s</string>
     <string name="wind">Wind</string>
+    <string name="gusts_label">Gusts %1$s</string>
     <string name="uv_index">UV Index</string>
+    <string name="pressure">Pressure</string>
+    <string name="pressure_rising">Rising</string>
+    <string name="pressure_steady">Steady</string>
+    <string name="pressure_falling">Falling</string>
     <string name="visibility">Visibility</string>
+    <string name="cloud_cover">Cloud Cover</string>
+    <string name="rain_mm_label">%1$s mm</string>
     <string name="sunrise">Sunrise</string>
     <string name="sunset">Sunset</string>
     <string name="km_unit">km</string>
     <string name="kmh_unit">km/h</string>
     <string name="ms_unit">m/s</string>
+    <string name="mph_unit">mph</string>
+    <string name="hpa_unit">hPa</string>
+    <string name="inhg_unit">inHg</string>
     <string name="ug_m3">µg/m³</string>
+
+    <string name="dp_dry">Dry</string>
+    <string name="dp_comfortable">Comfortable</string>
+    <string name="dp_pleasant">Pleasant</string>
+    <string name="dp_sticky">Sticky</string>
+    <string name="dp_muggy">Muggy</string>
+    <string name="dp_oppressive">Oppressive</string>
+
+    <string name="wind_calm">Calm</string>
+    <string name="wind_light">Light breeze</string>
+    <string name="wind_moderate">Moderate</string>
+    <string name="wind_fresh">Fresh breeze</string>
+    <string name="wind_strong">Strong wind</string>
+    <string name="wind_gale">Gale</string>
+
+    <string name="vis_excellent">Excellent</string>
+    <string name="vis_good">Good</string>
+    <string name="vis_hazy">Hazy</string>
+    <string name="vis_poor">Poor</string>
 
     <string name="uv_low">Low</string>
     <string name="uv_moderate">Moderate</string>
@@ -49,12 +84,38 @@
 
     <string name="hourly_forecast">Next 24 Hours</string>
     <string name="chart_tap_hint">Tap or drag curve to inspect hour</string>
+    <string name="mode_temp">Temp</string>
+    <string name="mode_rain">Rain</string>
+    <string name="mode_wind">Wind</string>
+    <string name="mode_uv">UV</string>
+    <string name="mode_dust">Dust</string>
     <string name="legend_temp">Temp</string>
     <string name="legend_rain">Rain %</string>
     <string name="legend_sun">Sun</string>
     <string name="daylight_remaining">%1$s left</string>
     <string name="night_time">Nighttime</string>
     <string name="comfort_advisory_kicker">GULF COMFORT &amp; DUST INDEX</string>
+    <string name="best_outdoor_window">Best window: %1$s – %2$s</string>
+    <string name="act_exercise">Walk</string>
+    <string name="act_driving">Driving</string>
+    <string name="act_car_wash">Car Wash</string>
+    <string name="act_stargazing">Stars</string>
+    <string name="act_good">Good</string>
+    <string name="act_fair">Fair</string>
+    <string name="act_poor">Poor</string>
+    <string name="act_reason_ideal">Comfortable</string>
+    <string name="act_reason_heat">High heat</string>
+    <string name="act_reason_rain">Rain risk</string>
+    <string name="act_reason_dust">Dusty air</string>
+    <string name="act_reason_uv">High UV</string>
+    <string name="act_reason_vis">Low visibility</string>
+    <string name="act_reason_wind">Gusty winds</string>
+    <string name="act_reason_clear_road">Clear roads</string>
+    <string name="act_reason_stay_clean">Stays clean</string>
+    <string name="act_reason_clouds">Cloudy sky</string>
+    <string name="act_reason_bright_moon">Bright moon</string>
+    <string name="act_reason_clear_sky">Clear skies</string>
+
     <string name="adv_severe_dust_title">Severe Dust Storm</string>
     <string name="adv_severe_dust_body">Keep windows closed and avoid outdoor exposure.</string>
     <string name="adv_high_dust_title">High Dust — Limit Outdoor Activity</string>
@@ -76,10 +137,15 @@
 
     <string name="astronomy_title">Sun &amp; Moon</string>
     <string name="daylight_length">Daylight %1$s</string>
+    <string name="first_light">First Light</string>
+    <string name="solar_noon">Solar Noon</string>
+    <string name="golden_hour">Golden Hour</string>
     <string name="hour_short">h</string>
     <string name="min_short">m</string>
     <string name="moon_phase_label">Moon Phase</string>
     <string name="moon_illumination">%1$s illuminated</string>
+    <string name="moon_age_days">Day %1$s</string>
+    <string name="next_full_moon">Full moon in %1$sd</string>
     <string name="moon_new">New Moon</string>
     <string name="moon_waxing_crescent">Waxing Crescent</string>
     <string name="moon_first_quarter">First Quarter</string>
@@ -89,18 +155,43 @@
     <string name="moon_last_quarter">Last Quarter</string>
     <string name="moon_waning_crescent">Waning Crescent</string>
 
-    <string name="morning_briefing_toggle">Morning briefing (07:00)</string>
-    <string name="weather_alerts_toggle">Dust &amp; rain alerts</string>
+    <string name="detail_min">Min</string>
+    <string name="detail_avg">Avg</string>
+    <string name="detail_max">Max</string>
+    <string name="detail_trend_24h">24-hour trend</string>
+    <string name="day_part_morning">Morning</string>
+    <string name="day_part_afternoon">Afternoon</string>
+    <string name="day_part_evening">Evening</string>
+    <string name="day_part_night">Night</string>
+    <string name="day_hourly_curve">Hourly temperature</string>
+    <string name="rain_chance">Rain chance</string>
+    <string name="max_uv">Max UV</string>
+    <string name="max_wind">Max wind</string>
+    <string name="metric_hint_humidity">Dew point indicates how humid the air actually feels on skin.</string>
+    <string name="metric_hint_wind">Gusts show peak short-duration bursts above steady wind speed.</string>
+    <string name="metric_hint_uv">UV peaks near solar noon; seek shade when UV exceeds 7.</string>
+    <string name="metric_hint_pressure">Falling pressure often signals approaching wind or rain; rising brings clearer skies.</string>
+    <string name="metric_hint_visibility">Reduced visibility in the Gulf usually indicates haze, fog, or suspended dust.</string>
+    <string name="metric_hint_clouds">Cloud cover is the percentage of the sky obscured by clouds.</string>
+
+    <string name="morning_briefing_toggle">Morning briefing</string>
+    <string name="briefing_time">Briefing time</string>
+    <string name="send_test_briefing">Send test briefing</string>
+    <string name="test_briefing_sent">Test briefing sent.</string>
+    <string name="weather_alerts_toggle">Dust, rain &amp; heat alerts</string>
     <string name="notif_channel_briefing">Morning Briefing</string>
-    <string name="notif_channel_briefing_desc">Optional daily 07:00 weather summary</string>
-    <string name="notif_channel_alerts">Dust &amp; Rain Alerts</string>
-    <string name="notif_channel_alerts_desc">Optional alerts for high dust (PM10 &gt; 150) or heavy rain chance</string>
+    <string name="notif_channel_briefing_desc">Optional daily weather summary</string>
+    <string name="notif_channel_alerts">Severe Weather Alerts</string>
+    <string name="notif_channel_alerts_desc">Optional alerts for high dust, rain chance, or extreme heat</string>
     <string name="notif_briefing_title">Today in %1$s</string>
     <string name="notif_briefing_body">%1$s · High %2$s / Low %3$s</string>
     <string name="notif_dust_title">High Dust Alert · %1$s</string>
     <string name="notif_dust_body">PM10 reached %1$s µg/m³. Consider limiting outdoor activity.</string>
     <string name="notif_rain_title">Rain Alert · %1$s</string>
     <string name="notif_rain_body">Rain probability reached %1$s in the coming hours.</string>
+    <string name="notif_heat_title">Extreme Heat Alert · %1$s</string>
+    <string name="notif_heat_body">Feels like temperature reached %1$s. Stay hydrated and avoid direct sun.</string>
+
     <string name="daily_forecast">7-Day Forecast</string>
     <string name="air_quality_title">Dust &amp; Air Quality</string>
     <string name="aqi_eu_label">EU AQI</string>
@@ -108,6 +199,10 @@
     <string name="pm10_label">PM10</string>
     <string name="pm25_label">PM2.5</string>
     <string name="dust_label">Dust</string>
+    <string name="ozone_label">O₃</string>
+    <string name="no2_label">NO₂</string>
+    <string name="dust_forecast_24h">24h Dust Outlook</string>
+    <string name="dust_peak_at">Peak %1$s at %2$s</string>
     <string name="aqi_good">Good</string>
     <string name="aqi_fair">Fair</string>
     <string name="aqi_moderate">Moderate</string>
@@ -119,7 +214,9 @@
     <string name="dust_advisory_high">Elevated dust levels; consider limiting prolonged outdoor activity.</string>
     <string name="dust_advisory_severe">Heavy dust storm conditions; keep windows closed and wear a mask outdoors.</string>
 
-    <string name="cities_title">Cities</string>
+    <string name="cities_title">World Weather</string>
+    <string name="popular_cities">Popular cities</string>
+    <string name="move_up">Move up</string>
     <string name="search_city_hint">Search city in English or Arabic…</string>
     <string name="search_results">Results</string>
     <string name="saved_cities">Saved cities</string>
@@ -132,6 +229,7 @@
 
     <string name="temp_unit">Temperature unit</string>
     <string name="wind_unit">Wind speed unit</string>
+    <string name="pressure_unit">Pressure unit</string>
     <string name="numeral_style">Numerals</string>
     <string name="numerals_western">Western (123)</string>
     <string name="numerals_arabic">Arabic-Indic (١٢٣)</string>

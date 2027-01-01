@@ -344,4 +344,188 @@ class SahlWeatherTest {
         assertEquals(0.5f, frac!!, 0.01f)
         assertNull(WeatherAstronomy.markerFractionInHourly("2026-06-20T18:30", hourly))
     }
+
+    @Test
+    fun parsePastDaysYesterdayDeltaAndPressureTrend() {
+        val json = """
+            {
+              "timezone": "Asia/Riyadh",
+              "utc_offset_seconds": 10800,
+              "current": {
+                "time": "2026-06-20T14:00",
+                "temperature_2m": 40.0,
+                "relative_humidity_2m": 20,
+                "apparent_temperature": 42.0,
+                "is_day": 1,
+                "weather_code": 0,
+                "wind_speed_10m": 18.0,
+                "wind_direction_10m": 300,
+                "wind_gusts_10m": 31.0,
+                "dew_point_2m": 12.5,
+                "pressure_msl": 1010.0,
+                "cloud_cover": 15,
+                "precipitation": 0.4
+              },
+              "hourly": {
+                "time": ["2026-06-19T14:00", "2026-06-20T11:00", "2026-06-20T12:00", "2026-06-20T13:00", "2026-06-20T14:00", "2026-06-20T15:00"],
+                "temperature_2m": [43.0, 36.0, 37.5, 39.0, 40.0, 41.0],
+                "apparent_temperature": [45.0, 37.0, 39.0, 41.0, 42.0, 43.0],
+                "relative_humidity_2m": [18, 25, 22, 21, 20, 19],
+                "weather_code": [0, 0, 0, 0, 0, 2],
+                "is_day": [1, 1, 1, 1, 1, 1],
+                "precipitation_probability": [0, 0, 0, 0, 10, 20],
+                "precipitation": [0.0, 0.0, 0.0, 0.0, 0.4, 0.8],
+                "uv_index": [9.0, 7.0, 8.5, 9.5, 10.0, 8.0],
+                "wind_speed_10m": [15.0, 14.0, 16.0, 17.0, 18.0, 20.0],
+                "wind_gusts_10m": [25.0, 22.0, 26.0, 29.0, 31.0, 34.0],
+                "cloud_cover": [5, 10, 10, 12, 15, 30],
+                "pressure_msl": [1011.0, 1012.5, 1011.8, 1011.0, 1010.0, 1009.5]
+              },
+              "daily": {
+                "time": ["2026-06-19", "2026-06-20", "2026-06-21"],
+                "weather_code": [0, 0, 2],
+                "temperature_2m_max": [44.0, 41.5, 42.0],
+                "temperature_2m_min": [28.0, 27.0, 28.0],
+                "apparent_temperature_max": [45.0, 43.0, 43.5],
+                "apparent_temperature_min": [27.0, 26.0, 27.0],
+                "uv_index_max": [11.0, 10.5, 10.0],
+                "wind_speed_10m_max": [22.0, 24.0, 20.0],
+                "wind_gusts_10m_max": [36.0, 38.0, 32.0],
+                "precipitation_sum": [0.0, 1.2, 0.0],
+                "sunrise": ["2026-06-19T05:05", "2026-06-20T05:05", "2026-06-21T05:05"],
+                "sunset": ["2026-06-19T18:45", "2026-06-20T18:45", "2026-06-21T18:45"],
+                "precipitation_probability_max": [0, 20, 5]
+              }
+            }
+        """.trimIndent()
+
+        val wx = OpenMeteoParser.parseForecast("riyadh", json)
+        assertEquals(10800, wx.utcOffsetSeconds)
+        assertEquals(2, wx.daily.size) // past day filtered out
+        assertEquals("2026-06-20", wx.daily.first().dateIso)
+        assertEquals(-3.0, wx.current.yesterdayTempDeltaC!!, 0.01) // 40 - 43
+        assertEquals(PressureTrend.FALLING, wx.current.pressureTrend) // 1010 - 1012.5 = -2.5
+        assertEquals(12.5, wx.current.dewPointC, 0.01)
+        assertEquals(31.0, wx.current.windGustsKmh, 0.01)
+        assertEquals(15, wx.current.cloudCoverPercent)
+        assertEquals(0.4, wx.current.precipMm, 0.01)
+        assertEquals(2, wx.extendedHourly.size)
+        assertEquals(1.2, wx.daily.first().precipSumMm, 0.01)
+    }
+
+    @Test
+    fun parseHourlyAqiAndLegacyCacheCompatibility() {
+        val aqiJson = """
+            {
+              "current": { "european_aqi": 40, "us_aqi": 80, "pm10": 60.0, "pm2_5": 20.0, "dust": 55.0, "ozone": 92.4, "nitrogen_dioxide": 18.2, "time": "2026-06-20T12:00" },
+              "hourly": {
+                "time": ["2026-06-20T11:00", "2026-06-20T12:00", "2026-06-20T13:00"],
+                "us_aqi": [70, 80, 120],
+                "pm10": [50.0, 60.0, 140.0],
+                "pm2_5": [18.0, 20.0, 35.0],
+                "dust": [40.0, 55.0, 165.0]
+              }
+            }
+        """.trimIndent()
+        val aqi = OpenMeteoParser.parseAirQuality(aqiJson)
+        assertNotNull(aqi)
+        assertEquals(92.4, aqi!!.ozone!!, 0.01)
+        assertEquals(18.2, aqi.nitrogenDioxide!!, 0.01)
+        assertEquals(2, aqi.hourly.size)
+        val peak = WeatherAstronomy.computeDustPeak(aqi)
+        assertNotNull(peak)
+        assertTrue(peak!!.isElevated)
+        assertEquals("2026-06-20T13:00", peak.timeIso)
+
+        // Legacy v0.2.0 cached JSON without any new fields must still deserialize cleanly
+        val legacyJson = """
+            {
+              "cityId": "riyadh",
+              "fetchedAtMillis": 1000,
+              "timezone": "Asia/Riyadh",
+              "current": {
+                "tempC": 38.0, "feelsLikeC": 40.0, "humidityPercent": 20, "windSpeedKmh": 15.0,
+                "windDirectionDeg": 180, "weatherCode": 0, "isDay": true, "uvIndex": 9.0,
+                "visibilityMeters": 10000.0, "sunriseIso": "05:05", "sunsetIso": "18:45",
+                "todayHighC": 42.0, "todayLowC": 27.0, "timeIso": "2026-06-20T12:00"
+              },
+              "hourly": [
+                {"timeIso": "2026-06-20T12:00", "tempC": 38.0, "weatherCode": 0, "isDay": true, "precipProbPercent": 0}
+              ],
+              "daily": [
+                {"dateIso": "2026-06-20", "weatherCode": 0, "highC": 42.0, "lowC": 27.0, "precipProbPercent": 0}
+              ]
+            }
+        """.trimIndent()
+        val restored = OpenMeteoParser.deserializeWeather(legacyJson)
+        assertNotNull(restored)
+        assertEquals(38.0, restored!!.current.tempC, 0.01)
+        assertEquals(PressureTrend.STEADY, restored.current.pressureTrend)
+        assertNull(restored.current.yesterdayTempDeltaC)
+        assertEquals(1, restored.extendedHourly.size)
+    }
+
+    @Test
+    fun v030MathAndFormattingHelpers() {
+        assertEquals(62.14, WeatherMath.kmhToMph(100.0), 0.05)
+        assertEquals("62", WeatherMath.formatWindValue(100.0, WindUnit.MPH, NumeralStyle.WESTERN))
+        assertEquals(29.92, WeatherMath.hpaToInHg(1013.2), 0.02)
+        assertEquals("1013", WeatherMath.formatPressureValue(1013.2, PressureUnit.HPA, NumeralStyle.WESTERN))
+        assertEquals("29.92", WeatherMath.formatPressureValue(1013.2, PressureUnit.INHG, NumeralStyle.WESTERN))
+        assertEquals("0", WeatherMath.formatPrecipMm(0.0, NumeralStyle.WESTERN))
+        assertEquals("1.5", WeatherMath.formatPrecipMm(1.5, NumeralStyle.WESTERN))
+        assertEquals("dp_dry", WeatherMath.dewPointComfortKey(8.0))
+        assertEquals("dp_muggy", WeatherMath.dewPointComfortKey(23.0))
+        assertEquals("wind_calm", WeatherMath.beaufortKey(2.0))
+        assertEquals("wind_strong", WeatherMath.beaufortKey(55.0))
+        assertEquals("vis_excellent", WeatherMath.visibilityStatusKey(12000.0))
+        assertEquals("vis_poor", WeatherMath.visibilityStatusKey(1500.0))
+        // 12:00 UTC + 3h (10800s) = 15:00
+        assertEquals("15:00", WeatherMath.formatCityLocalTime(12L * 3600L * 1000L, 10800, NumeralStyle.WESTERN))
+        val share = WeatherMath.formatShareSummary("Riyadh", "Clear", "38°C", "40°", "42°", "28°", "18%", "15 km/h", "Good (30)", false)
+        assertTrue(share.contains("Riyadh"))
+        assertTrue(share.contains("Sahl Weather"))
+    }
+
+    @Test
+    fun activityAdvisorBestWindowSolarAndHeatAlert() {
+        val hours = listOf(
+            HourlyForecast("2026-06-20T12:00", 42.0, 0, true, 0, feelsLikeC = 45.0, uvIndex = 11.0, windSpeedKmh = 20.0),
+            HourlyForecast("2026-06-20T13:00", 43.0, 0, true, 0, feelsLikeC = 46.0, uvIndex = 10.5, windSpeedKmh = 22.0),
+            HourlyForecast("2026-06-20T14:00", 43.0, 0, true, 0, feelsLikeC = 45.5, uvIndex = 9.0, windSpeedKmh = 24.0),
+            HourlyForecast("2026-06-20T19:00", 30.0, 0, false, 0, feelsLikeC = 30.0, uvIndex = 0.0, windSpeedKmh = 10.0, cloudCoverPercent = 10),
+            HourlyForecast("2026-06-20T20:00", 28.0, 0, false, 0, feelsLikeC = 28.0, uvIndex = 0.0, windSpeedKmh = 8.0, cloudCoverPercent = 10),
+            HourlyForecast("2026-06-20T21:00", 27.0, 0, false, 0, feelsLikeC = 27.0, uvIndex = 0.0, windSpeedKmh = 8.0, cloudCoverPercent = 10),
+        )
+        val best = WeatherAstronomy.computeBestOutdoorWindow(hours)
+        assertNotNull(best)
+        assertEquals("2026-06-20T19:00", best!!.startIso)
+        assertEquals("2026-06-20T21:00", best.endIso)
+
+        val wx = CityWeather(
+            cityId = "riyadh",
+            fetchedAtMillis = 947182440000L, // new moon
+            timezone = "Asia/Riyadh",
+            current = CurrentWeather(42.0, 45.0, 18, 12.0, 315, 0, true, 10.0, 12000.0, "2026-06-20T05:00", "2026-06-20T19:00", 43.0, 27.0, "2026-06-20T12:00"),
+            hourly = hours,
+            daily = listOf(DailyForecast("2026-06-20", 0, 43.0, 27.0, 0, "2026-06-20T05:00", "2026-06-20T19:00")),
+            airQuality = AirQuality(25, 45, 25.0, 10.0, 15.0),
+        )
+        val outlooks = WeatherAstronomy.computeActivityOutlooks(wx)
+        assertEquals(4, outlooks.size)
+        assertEquals(ActivityRating.POOR, outlooks.first { it.kind == "exercise" }.rating)
+        assertEquals(ActivityRating.GOOD, outlooks.first { it.kind == "car_wash" }.rating)
+        assertEquals(ActivityRating.GOOD, outlooks.first { it.kind == "stargazing" }.rating)
+
+        val sun = WeatherAstronomy.computeSunArc("2026-06-20T05:00", "2026-06-20T19:00", "2026-06-20T12:00")
+        assertEquals("12:00", sun.solarNoonTime)
+        assertEquals("18:10", sun.goldenHourTime)
+        assertEquals("04:34", sun.firstLightTime)
+        assertEquals("19:26", sun.lastLightTime)
+
+        val heat = WeatherAstronomy.evaluateAlertTriggers(wx, 10_000_000L, 0L, 0L, lastHeatAlertMillis = 0L)
+        assertTrue(heat.shouldNotifyHeat)
+        val heatCooled = WeatherAstronomy.evaluateAlertTriggers(wx, 10_000_000L, 0L, 0L, lastHeatAlertMillis = 9_990_000L)
+        assertFalse(heatCooled.shouldNotifyHeat)
+    }
 }

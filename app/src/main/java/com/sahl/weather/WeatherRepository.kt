@@ -241,11 +241,11 @@ object WeatherRepository {
             ?: a.adminArea?.takeIf { it.isNotBlank() }
     }.getOrNull()
 
-    fun fetchWeather(c: Context, city: SavedCity): Result<CityWeather> = fetchWeatherInternal(c, city, 9000)
+    fun fetchWeather(c: Context, city: SavedCity): Result<CityWeather> = fetchWeatherInternal(c, city, 9000, parallel = false)
 
-    fun fetchWeatherQuick(c: Context, city: SavedCity): Result<CityWeather> = fetchWeatherInternal(c, city, 5000)
+    fun fetchWeatherQuick(c: Context, city: SavedCity): Result<CityWeather> = fetchWeatherInternal(c, city, 4500, parallel = true)
 
-    private fun fetchWeatherInternal(c: Context, city: SavedCity, timeoutMs: Int): Result<CityWeather> = runCatching {
+    private fun fetchWeatherInternal(c: Context, city: SavedCity, timeoutMs: Int, parallel: Boolean): Result<CityWeather> = runCatching {
         val lat = String.format(Locale.US, "%.4f", city.latitude)
         val lon = String.format(Locale.US, "%.4f", city.longitude)
 
@@ -262,8 +262,35 @@ object WeatherRepository {
             "&hourly=us_aqi,pm10,pm2_5,dust" +
             "&timezone=auto&forecast_days=2"
 
-        val forecastJson = httpGet(forecastUrl, timeoutMs)
-        val aqi = runCatching { OpenMeteoParser.parseAirQuality(httpGet(aqiUrl, timeoutMs)) }.getOrNull()
+        val forecastJson: String
+        val aqi: AirQuality?
+        if (parallel) {
+            var fResult: Result<String>? = null
+            var aResult: AirQuality? = null
+            val latch = java.util.concurrent.CountDownLatch(2)
+            val tForecast = Thread {
+                try {
+                    fResult = runCatching { httpGet(forecastUrl, timeoutMs) }
+                } finally {
+                    latch.countDown()
+                }
+            }
+            val tAqi = Thread {
+                try {
+                    aResult = runCatching { OpenMeteoParser.parseAirQuality(httpGet(aqiUrl, timeoutMs)) }.getOrNull()
+                } finally {
+                    latch.countDown()
+                }
+            }
+            tForecast.start()
+            tAqi.start()
+            latch.await((timeoutMs + 1500).toLong(), java.util.concurrent.TimeUnit.MILLISECONDS)
+            forecastJson = fResult?.getOrThrow() ?: throw java.io.IOException("Forecast timeout")
+            aqi = aResult
+        } else {
+            forecastJson = httpGet(forecastUrl, timeoutMs)
+            aqi = runCatching { OpenMeteoParser.parseAirQuality(httpGet(aqiUrl, timeoutMs)) }.getOrNull()
+        }
         val parsed = OpenMeteoParser.parseForecast(city.id, forecastJson, aqi)
         saveCachedWeather(c, parsed)
         parsed

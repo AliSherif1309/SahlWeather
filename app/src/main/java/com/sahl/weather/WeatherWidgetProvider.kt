@@ -31,6 +31,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                     val fresh = WeatherRepository.fetchWeatherQuick(appCtx, city).getOrNull()
                     if (fresh != null) {
                         updateAll(appCtx)
+                        WeatherAlertReceiver.onFreshWeatherFetched(appCtx, city, fresh)
                     }
                 } finally {
                     pendingResult.finish()

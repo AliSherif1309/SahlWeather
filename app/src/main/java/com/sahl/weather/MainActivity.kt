@@ -8,10 +8,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -103,6 +105,8 @@ class MainActivity : Activity() {
         SahlUi.applyFont(root)
 
         renderCurrentCity()
+        SahlNotif.ensureChannels(this)
+        WeatherAlertReceiver.syncSchedules(this)
 
         if (WeatherRepository.hasLocationPermission(this)) {
             refreshGpsAndFetch()
@@ -123,6 +127,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         activeHeroBackdrop?.setPaused(false)
+        WeatherAlertReceiver.syncSchedules(this)
     }
 
     override fun onDestroy() {
@@ -271,7 +276,7 @@ class MainActivity : Activity() {
                         renderCurrentCity()
                     }
                     WeatherWidgetProvider.updateAll(this)
-                    WeatherAlertReceiver.checkAndNotifyAlerts(this, city, w)
+                    WeatherAlertReceiver.onFreshWeatherFetched(this, city, w)
                 }.onFailure {
                     if (currentCity().id == city.id) {
                         if (weatherMap.containsKey(city.id)) {
@@ -1732,50 +1737,11 @@ class MainActivity : Activity() {
             ))
         })
 
-        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.morning_briefing_toggle), R.drawable.ic_sunrise, SahlUi.morningBriefingEnabled(this)) { on ->
-            SahlUi.setMorningBriefingEnabled(this, on)
-            if (on) {
-                if (!SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
-                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
-                }
-                WeatherAlertReceiver.scheduleNextBriefing(this)
-            } else {
-                WeatherAlertReceiver.cancelBriefing(this)
-            }
-        })
-
-        val curHour = SahlUi.briefingHour(this)
-        col.addView(SahlUi.sheetRow(this, p, getString(R.string.briefing_time), R.drawable.ic_sunrise,
-            trailing = WeatherMath.formatNumerals(String.format(Locale.US, "%02d:00", curHour), numerals)) {
+        val notifTrailing = notifStatusSummary(numerals)
+        col.addView(SahlUi.sheetRow(this, p, getString(R.string.notif_hub_title), R.drawable.ic_aqi,
+            trailing = notifTrailing) {
             d.dismiss()
-            SahlUi.optionsSheet(this, getString(R.string.briefing_time), listOf(6, 7, 8).map { hr ->
-                SahlUi.Option(
-                    WeatherMath.formatNumerals(String.format(Locale.US, "%02d:00", hr), numerals),
-                    R.drawable.ic_sunrise,
-                    selected = curHour == hr,
-                ) {
-                    SahlUi.setBriefingHour(this, hr)
-                    if (SahlUi.morningBriefingEnabled(this)) WeatherAlertReceiver.scheduleNextBriefing(this)
-                }
-            })
-        })
-
-        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.weather_alerts_toggle), R.drawable.ic_wx_dust, SahlUi.weatherAlertsEnabled(this)) { on ->
-            SahlUi.setWeatherAlertsEnabled(this, on)
-            if (on && !SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
-            }
-        })
-
-        col.addView(SahlUi.sheetRow(this, p, getString(R.string.send_test_briefing), R.drawable.ic_aqi) {
-            if (!SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
-            } else {
-                weatherMap[currentCity().id]?.let { wx ->
-                    WeatherAlertReceiver.postMorningBriefing(this, currentCity(), wx)
-                    Toast.makeText(this, getString(R.string.test_briefing_sent), Toast.LENGTH_SHORT).show()
-                }
-            }
+            showNotificationsSheet()
         })
 
         col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.auto_updates), R.drawable.ic_download, Updater.automatic(this)) { on ->
@@ -1803,6 +1769,264 @@ class MainActivity : Activity() {
         d = SahlUi.bottomSheet(this, getString(R.string.settings), col)
     }
 
+    private fun notifStatusSummary(numerals: NumeralStyle): String {
+        val briefingOn = SahlUi.morningBriefingEnabled(this)
+        val eveningOn = SahlUi.eveningPreviewEnabled(this)
+        val alertsOn = SahlUi.weatherAlertsEnabled(this)
+        val liveOn = SahlUi.ongoingWeatherNotifEnabled(this)
+        val anyOn = briefingOn || eveningOn || alertsOn || liveOn
+        if (!anyOn) return getString(R.string.notif_status_off)
+
+        val healthy = SahlNotif.areNotificationsEnabled(this) && SahlNotif.canScheduleExactAlarms(this)
+        if (!healthy) return getString(R.string.notif_status_fix)
+
+        if (briefingOn) {
+            val t = WeatherMath.formatNumerals(
+                String.format(Locale.US, "%02d:%02d", SahlUi.briefingHour(this), SahlUi.briefingMinute(this)),
+                numerals,
+            )
+            return "$t · ${getString(R.string.notif_status_active)}"
+        }
+        return getString(R.string.notif_status_active)
+    }
+
+    private fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            runCatching {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+    }
+
+    private fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            runCatching { startActivity(intent) }.onFailure {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                }
+            }
+        }
+    }
+
+    private fun openBatteryOptimizationSettings() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }.onFailure {
+            runCatching {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+    }
+
+    private fun formatShortTime(millis: Long, numerals: NumeralStyle): String {
+        if (millis <= 0L) return "—"
+        val fmt = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
+        return WeatherMath.formatNumerals(fmt.format(Date(millis)), numerals)
+    }
+
+    private fun showNotificationsSheet() {
+        val numerals = SahlUi.numeralStyle(this)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var d: android.app.Dialog
+
+        val notifOk = SahlNotif.areNotificationsEnabled(this)
+        val exactOk = SahlNotif.canScheduleExactAlarms(this)
+        val batteryOk = SahlNotif.isIgnoringBatteryOptimizations(this)
+        val allGood = notifOk && exactOk && batteryOk
+
+        // Delivery Health Card
+        val healthCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val stroke = if (allGood) p.green else p.gold
+            background = SahlUi.shape(p.surfaceAlt, SahlUi.dp(this@MainActivity, 18), SahlUi.dp(this@MainActivity, 1), stroke)
+            setPadding(SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 12), SahlUi.dp(this@MainActivity, 10))
+        }
+        healthCard.addView(SahlUi.label(this, getString(R.string.notif_health_title), p, 13f, bold = true, color = if (allGood) p.green else p.gold))
+
+        fun healthRow(label: String, ok: Boolean, onTap: () -> Unit): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = SahlUi.dp(this@MainActivity, 38)
+            setPadding(SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 4))
+            addView(View(this@MainActivity).apply {
+                background = SahlUi.oval(if (ok) p.green else p.gold)
+            }, SahlUi.lp(SahlUi.dp(this@MainActivity, 8), SahlUi.dp(this@MainActivity, 8), end = SahlUi.dp(this@MainActivity, 10)))
+            addView(SahlUi.label(this@MainActivity, label, p, 13f, color = p.ink), SahlUi.lp(0, WRAP_CONTENT, 1f))
+            addView(SahlUi.label(
+                this@MainActivity,
+                getString(if (ok) R.string.notif_health_ok else R.string.notif_health_fix),
+                p,
+                11.5f,
+                bold = !ok,
+                color = if (ok) p.green else p.gold,
+            ))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onTap() }
+        }
+
+        healthCard.addView(healthRow(getString(R.string.notif_perm_notifications), notifOk) {
+            if (!SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            } else {
+                openNotificationSettings()
+            }
+        }, SahlUi.lp(top = SahlUi.dp(this, 6)))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            healthCard.addView(healthRow(getString(R.string.notif_perm_exact_alarms), exactOk) {
+                openExactAlarmSettings()
+            })
+        }
+
+        healthCard.addView(healthRow(getString(R.string.notif_perm_battery), batteryOk) {
+            openBatteryOptimizationSettings()
+        })
+
+        // Schedule & sync telemetry footer
+        val nextBriefingMs = SahlUi.nextBriefingMillis(this)
+        val nextCheckMs = SahlUi.nextAlertCheckMillis(this)
+        val lastSyncMs = SahlUi.lastBgSyncMillis(this)
+        val telemetryParts = mutableListOf<String>()
+        if (nextBriefingMs > 0L) {
+            telemetryParts.add(getString(R.string.notif_next_briefing, formatShortTime(nextBriefingMs, numerals)))
+        }
+        if (nextCheckMs > 0L) {
+            telemetryParts.add(getString(R.string.notif_next_check, formatShortTime(nextCheckMs, numerals)))
+        }
+        telemetryParts.add(getString(R.string.notif_last_sync, formatShortTime(lastSyncMs, numerals)))
+        healthCard.addView(SahlUi.label(this, telemetryParts.joinToString("\n"), p, 11f, color = p.muted).apply {
+            setPadding(SahlUi.dp(this@MainActivity, 4), SahlUi.dp(this@MainActivity, 6), SahlUi.dp(this@MainActivity, 4), 0)
+        })
+        col.addView(healthCard, SahlUi.lp(bottom = SahlUi.dp(this, 10)))
+
+        // Morning Briefing toggle + time picker
+        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.morning_briefing_toggle), R.drawable.ic_sunrise, SahlUi.morningBriefingEnabled(this)) { on ->
+            SahlUi.setMorningBriefingEnabled(this, on)
+            if (on && !SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            }
+            WeatherAlertReceiver.syncSchedules(this)
+        })
+
+        val curBriefH = SahlUi.briefingHour(this)
+        val curBriefM = SahlUi.briefingMinute(this)
+        val curBriefLabel = WeatherMath.formatNumerals(String.format(Locale.US, "%02d:%02d", curBriefH, curBriefM), numerals)
+        col.addView(SahlUi.sheetRow(this, p, getString(R.string.briefing_time), R.drawable.ic_sunrise, trailing = curBriefLabel) {
+            d.dismiss()
+            val times = listOf(5 to 30, 6 to 0, 6 to 30, 7 to 0, 7 to 30, 8 to 0, 8 to 30, 9 to 0, 10 to 0)
+            SahlUi.optionsSheet(this, getString(R.string.briefing_time), times.map { (hr, min) ->
+                val lbl = WeatherMath.formatNumerals(String.format(Locale.US, "%02d:%02d", hr, min), numerals)
+                SahlUi.Option(lbl, R.drawable.ic_sunrise, selected = curBriefH == hr && curBriefM == min) {
+                    SahlUi.setBriefingHour(this, hr)
+                    SahlUi.setBriefingMinute(this, min)
+                    WeatherAlertReceiver.syncSchedules(this)
+                }
+            })
+        })
+
+        // Evening Tomorrow Preview toggle + time picker
+        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.evening_preview_toggle), R.drawable.ic_moon, SahlUi.eveningPreviewEnabled(this)) { on ->
+            SahlUi.setEveningPreviewEnabled(this, on)
+            if (on && !SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            }
+            WeatherAlertReceiver.syncSchedules(this)
+        })
+
+        val curEveH = SahlUi.eveningHour(this)
+        val curEveM = SahlUi.eveningMinute(this)
+        val curEveLabel = WeatherMath.formatNumerals(String.format(Locale.US, "%02d:%02d", curEveH, curEveM), numerals)
+        col.addView(SahlUi.sheetRow(this, p, getString(R.string.evening_preview_time), R.drawable.ic_moon, trailing = curEveLabel) {
+            d.dismiss()
+            val times = listOf(19, 20, 21, 22)
+            SahlUi.optionsSheet(this, getString(R.string.evening_preview_time), times.map { hr ->
+                val lbl = WeatherMath.formatNumerals(String.format(Locale.US, "%02d:00", hr), numerals)
+                SahlUi.Option(lbl, R.drawable.ic_moon, selected = curEveH == hr) {
+                    SahlUi.setEveningHour(this, hr)
+                    SahlUi.setEveningMinute(this, 0)
+                    WeatherAlertReceiver.syncSchedules(this)
+                }
+            })
+        })
+
+        // Severe Weather Alerts
+        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.weather_alerts_toggle), R.drawable.ic_wx_dust, SahlUi.weatherAlertsEnabled(this)) { on ->
+            SahlUi.setWeatherAlertsEnabled(this, on)
+            if (on && !SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            }
+            WeatherAlertReceiver.syncSchedules(this)
+        })
+
+        val curInterval = SahlUi.alertIntervalHours(this)
+        val curIntervalLabel = WeatherMath.formatNumerals("${curInterval}${getString(R.string.hour_short)}", numerals)
+        col.addView(SahlUi.sheetRow(this, p, getString(R.string.alert_interval_label), R.drawable.ic_refresh, trailing = curIntervalLabel) {
+            d.dismiss()
+            SahlUi.optionsSheet(this, getString(R.string.alert_interval_label), listOf(1, 2, 3, 6).map { hrs ->
+                val lbl = WeatherMath.formatNumerals("${hrs}${getString(R.string.hour_short)}", numerals)
+                SahlUi.Option(lbl, R.drawable.ic_refresh, selected = curInterval == hrs) {
+                    SahlUi.setAlertIntervalHours(this, hrs)
+                    WeatherAlertReceiver.syncSchedules(this)
+                }
+            })
+        })
+
+        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.quiet_hours_toggle), R.drawable.ic_moon, SahlUi.quietHoursEnabled(this)) { on ->
+            SahlUi.setQuietHoursEnabled(this, on)
+        })
+
+        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.monitor_all_cities_toggle), R.drawable.ic_location, SahlUi.monitorAllCities(this)) { on ->
+            SahlUi.setMonitorAllCities(this, on)
+        })
+
+        // Live Weather Bar (persistent silent notification)
+        col.addView(SahlUi.toggleRowInPlace(this, p, getString(R.string.live_weather_bar_toggle), R.drawable.ic_temp, SahlUi.ongoingWeatherNotifEnabled(this)) { on ->
+            SahlUi.setOngoingWeatherNotifEnabled(this, on)
+            if (on) {
+                if (!SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+                } else {
+                    weatherMap[currentCity().id]?.let { wx ->
+                        WeatherAlertReceiver.updateOngoingLiveBar(this, currentCity(), wx)
+                    }
+                }
+            } else {
+                SahlNotif.cancel(this, SahlNotif.NOTIF_ID_ONGOING)
+            }
+            WeatherAlertReceiver.syncSchedules(this)
+        })
+
+        // Test & Verify actions
+        col.addView(SahlUi.sheetRow(this, p, getString(R.string.send_test_briefing), R.drawable.ic_aqi) {
+            if (!SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            } else {
+                weatherMap[currentCity().id]?.let { wx ->
+                    WeatherAlertReceiver.postMorningBriefing(this, currentCity(), wx)
+                    Toast.makeText(this, getString(R.string.test_briefing_sent), Toast.LENGTH_SHORT).show()
+                }
+            }
+        })
+
+        col.addView(SahlUi.sheetRow(this, p, getString(R.string.test_scheduled_alarm), R.drawable.ic_sunrise) {
+            if (!SahlNotif.hasPermission(this) && Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            } else {
+                WeatherAlertReceiver.scheduleTestAlarmIn15s(this)
+                Toast.makeText(this, getString(R.string.test_alarm_scheduled), Toast.LENGTH_LONG).show()
+            }
+        })
+
+        d = SahlUi.bottomSheet(this, getString(R.string.notif_hub_title), col)
+    }
+
     private fun showUpdateDialog(release: Updater.Release) {
         val msg = if (release.notes.isNotBlank()) "${getString(R.string.update_available, release.tag)}\n\n${release.notes}"
         else getString(R.string.update_available, release.tag)
@@ -1821,6 +2045,13 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_LOCATION && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             refreshGpsAndFetch()
+        } else if (requestCode == REQ_NOTIFICATIONS && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            WeatherAlertReceiver.syncSchedules(this)
+            if (SahlUi.ongoingWeatherNotifEnabled(this)) {
+                weatherMap[currentCity().id]?.let { wx ->
+                    WeatherAlertReceiver.updateOngoingLiveBar(this, currentCity(), wx)
+                }
+            }
         }
     }
 }

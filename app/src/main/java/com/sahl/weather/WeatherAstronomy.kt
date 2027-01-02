@@ -1,6 +1,8 @@
 package com.sahl.weather
 
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -68,7 +70,7 @@ data class MoonPhaseInfo(
 )
 
 /**
- * Alert trigger evaluation result for optional high-dust / rain / extreme heat notifications.
+ * Alert trigger evaluation result for dust, rain/thunderstorm, extreme heat, UV, and wind gust notifications.
  */
 data class WeatherAlertTrigger(
     val shouldNotifyDust: Boolean,
@@ -77,6 +79,18 @@ data class WeatherAlertTrigger(
     val peakRainProb: Int,
     val shouldNotifyHeat: Boolean = false,
     val peakFeelsLikeC: Double = 0.0,
+    val peakDust: Double = 0.0,
+    val isSevereDust: Boolean = false,
+    val dustPeakTimeIso: String? = null,
+    val isThunderstorm: Boolean = false,
+    val rainPeakTimeIso: String? = null,
+    val heatPeakTimeIso: String? = null,
+    val shouldNotifyUv: Boolean = false,
+    val peakUv: Double = 0.0,
+    val uvPeakTimeIso: String? = null,
+    val shouldNotifyWind: Boolean = false,
+    val peakWindGustsKmh: Double = 0.0,
+    val windPeakTimeIso: String? = null,
 )
 
 /**
@@ -90,9 +104,87 @@ object WeatherAstronomy {
     private const val MS_PER_DAY = 86_400_000.0
 
     const val ALERT_PM10_THRESHOLD = 150.0
+    const val ALERT_DUST_THRESHOLD = 120.0
+    const val ALERT_SEVERE_DUST_PM10 = 250.0
+    const val ALERT_SEVERE_DUST_UG = 300.0
     const val ALERT_RAIN_PROB_THRESHOLD = 60
     const val ALERT_HEAT_FEELS_THRESHOLD = 44.0
+    const val ALERT_UV_THRESHOLD = 10.0
+    const val ALERT_WIND_GUST_THRESHOLD = 55.0
     const val BRIEFING_HOUR = 7
+
+    /**
+     * Computes the next local occurrence of hour:minute:00.000.
+     * If that timestamp is <= nowMillis + 30_000L, advances to the next day.
+     */
+    fun computeNextDailyTriggerMillis(
+        nowMillis: Long,
+        hour: Int,
+        minute: Int,
+        zone: TimeZone = TimeZone.getDefault(),
+    ): Long {
+        val cal = Calendar.getInstance(zone).apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+            set(Calendar.MINUTE, minute.coerceIn(0, 59))
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= nowMillis + 30_000L) {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+        return cal.timeInMillis
+    }
+
+    /**
+     * Returns true iff lastSentDateIso != todayDateIso AND current local time is
+     * at or after targetHour:targetMinute and within maxCatchUpMinutes after it.
+     */
+    fun shouldCatchUpDailyBriefing(
+        nowMillis: Long,
+        targetHour: Int,
+        targetMinute: Int,
+        lastSentDateIso: String?,
+        todayDateIso: String,
+        maxCatchUpMinutes: Int = 240,
+        zone: TimeZone = TimeZone.getDefault(),
+    ): Boolean {
+        if (lastSentDateIso == todayDateIso) return false
+        val targetCal = Calendar.getInstance(zone).apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, targetHour.coerceIn(0, 23))
+            set(Calendar.MINUTE, targetMinute.coerceIn(0, 59))
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val diffMs = nowMillis - targetCal.timeInMillis
+        val maxMs = maxCatchUpMinutes.coerceAtLeast(1) * 60_000L
+        return diffMs in 0L..maxMs
+    }
+
+    /**
+     * Checks whether hourOfDay (0..23) falls inside [startHour, endHour).
+     * Handles overnight wrap cleanly (e.g. startHour = 23, endHour = 6 -> 23, 0..5).
+     */
+    fun isInQuietHours(hourOfDay: Int, startHour: Int = 23, endHour: Int = 6): Boolean {
+        val h = ((hourOfDay % 24) + 24) % 24
+        val s = ((startHour % 24) + 24) % 24
+        val e = ((endHour % 24) + 24) % 24
+        if (s == e) return false
+        return if (s < e) {
+            h in s until e
+        } else {
+            h >= s || h < e
+        }
+    }
+
+    /**
+     * Returns tomorrow's high minus today's high (°C), or null if fewer than 2 daily entries exist.
+     */
+    fun computeTomorrowDeltaC(daily: List<DailyForecast>): Double? {
+        if (daily.size < 2) return null
+        return daily[1].highC - daily[0].highC
+    }
 
     /**
      * Computes a concise, prioritized Gulf comfort & dust status from live weather data.
@@ -412,7 +504,9 @@ object WeatherAstronomy {
     }
 
     /**
-     * Evaluates high-dust (PM10 > 150), rain (> 60%), and extreme heat (feelsLike >= 44°C) alert triggers with cooldown guard.
+     * Evaluates dust (PM10 > 150 or dust >= 120), rain/thunderstorm (> 60% or WMO 95/96/99),
+     * extreme heat (feelsLike >= 44°C), extreme UV (>= 10), and wind gusts (>= 55 km/h)
+     * across current conditions and the next 6 hours, with independent cooldowns and quiet-hours suppression.
      */
     fun evaluateAlertTriggers(
         weather: CityWeather,
@@ -421,28 +515,120 @@ object WeatherAstronomy {
         lastRainAlertMillis: Long,
         cooldownMillis: Long = 6L * 60L * 60L * 1000L,
         lastHeatAlertMillis: Long = 0L,
+        lastUvAlertMillis: Long = 0L,
+        lastWindAlertMillis: Long = 0L,
+        inQuietHours: Boolean = false,
     ): WeatherAlertTrigger {
-        val pm10 = weather.airQuality?.pm10 ?: 0.0
         val next6h = weather.hourly.take(6)
-        val peakRain = maxOf(
-            next6h.maxOfOrNull { it.precipProbPercent } ?: 0,
-            weather.daily.firstOrNull()?.precipProbPercent ?: 0,
-        )
-        val peakFeelsLike = maxOf(
-            weather.current.feelsLikeC,
-            next6h.maxOfOrNull { it.feelsLikeC } ?: weather.current.feelsLikeC,
-        )
+        val aqiHourly6 = weather.airQuality?.hourly?.take(6).orEmpty()
+
+        // Dust / PM10 (current + next 6h hourly AQI)
+        var peakPm10 = weather.airQuality?.pm10 ?: 0.0
+        var peakDust = weather.airQuality?.dust ?: 0.0
+        var dustPeakTimeIso: String? = null
+        if (peakPm10 > ALERT_PM10_THRESHOLD || peakDust >= ALERT_DUST_THRESHOLD) {
+            dustPeakTimeIso = weather.current.timeIso.ifBlank { null }
+        }
+        for (h in aqiHourly6) {
+            val hp = h.pm10 ?: 0.0
+            val hd = h.dust ?: 0.0
+            val beatsCurrent = maxOf(hp, hd) > maxOf(peakPm10, peakDust)
+            if (hp > peakPm10) peakPm10 = hp
+            if (hd > peakDust) peakDust = hd
+            if (beatsCurrent && (hp > ALERT_PM10_THRESHOLD || hd >= ALERT_DUST_THRESHOLD)) {
+                dustPeakTimeIso = h.timeIso
+            }
+        }
+        val isSevereDust = peakPm10 >= ALERT_SEVERE_DUST_PM10 || peakDust >= ALERT_SEVERE_DUST_UG
+        val dustTriggered = peakPm10 > ALERT_PM10_THRESHOLD || peakDust >= ALERT_DUST_THRESHOLD
+
+        // Rain / Thunderstorm (current + next 6h hourly + today daily)
+        val stormCodes = setOf(95, 96, 99)
+        var isThunderstorm = weather.current.weatherCode in stormCodes ||
+            (weather.daily.firstOrNull()?.weatherCode in stormCodes)
+        var peakRain = weather.daily.firstOrNull()?.precipProbPercent ?: 0
+        var rainPeakTimeIso: String? = null
+        if (weather.current.weatherCode in stormCodes) {
+            rainPeakTimeIso = weather.current.timeIso.ifBlank { null }
+        }
+        for (h in next6h) {
+            if (h.weatherCode in stormCodes) {
+                isThunderstorm = true
+                if (rainPeakTimeIso == null) rainPeakTimeIso = h.timeIso
+            }
+            if (h.precipProbPercent > peakRain) {
+                peakRain = h.precipProbPercent
+                rainPeakTimeIso = h.timeIso
+            } else if (rainPeakTimeIso == null && h.precipProbPercent > ALERT_RAIN_PROB_THRESHOLD) {
+                rainPeakTimeIso = h.timeIso
+            }
+        }
+        val rainTriggered = peakRain > ALERT_RAIN_PROB_THRESHOLD || isThunderstorm
+
+        // Extreme Heat (current + next 6h hourly)
+        var peakFeelsLike = weather.current.feelsLikeC
+        var heatPeakTimeIso: String? = if (peakFeelsLike >= ALERT_HEAT_FEELS_THRESHOLD) weather.current.timeIso.ifBlank { null } else null
+        for (h in next6h) {
+            if (h.feelsLikeC > peakFeelsLike) {
+                peakFeelsLike = h.feelsLikeC
+                if (peakFeelsLike >= ALERT_HEAT_FEELS_THRESHOLD) heatPeakTimeIso = h.timeIso
+            }
+        }
+        val heatTriggered = peakFeelsLike >= ALERT_HEAT_FEELS_THRESHOLD
+
+        // Extreme UV (current + next 6h hourly)
+        var peakUv = weather.current.uvIndex
+        var uvPeakTimeIso: String? = if (peakUv >= ALERT_UV_THRESHOLD) weather.current.timeIso.ifBlank { null } else null
+        for (h in next6h) {
+            if (h.uvIndex > peakUv) {
+                peakUv = h.uvIndex
+                if (peakUv >= ALERT_UV_THRESHOLD) uvPeakTimeIso = h.timeIso
+            }
+        }
+        val uvTriggered = peakUv >= ALERT_UV_THRESHOLD
+
+        // Strong Wind Gusts (current + next 6h hourly)
+        var peakWindGusts = weather.current.windGustsKmh
+        var windPeakTimeIso: String? = if (peakWindGusts >= ALERT_WIND_GUST_THRESHOLD) weather.current.timeIso.ifBlank { null } else null
+        for (h in next6h) {
+            if (h.windGustsKmh > peakWindGusts) {
+                peakWindGusts = h.windGustsKmh
+                if (peakWindGusts >= ALERT_WIND_GUST_THRESHOLD) windPeakTimeIso = h.timeIso
+            }
+        }
+        val windTriggered = peakWindGusts >= ALERT_WIND_GUST_THRESHOLD
+
         val dustCooldownOk = lastDustAlertMillis <= 0L || (nowMillis - lastDustAlertMillis) >= cooldownMillis
         val rainCooldownOk = lastRainAlertMillis <= 0L || (nowMillis - lastRainAlertMillis) >= cooldownMillis
         val heatCooldownOk = lastHeatAlertMillis <= 0L || (nowMillis - lastHeatAlertMillis) >= cooldownMillis
+        val uvCooldownOk = lastUvAlertMillis <= 0L || (nowMillis - lastUvAlertMillis) >= cooldownMillis
+        val windCooldownOk = lastWindAlertMillis <= 0L || (nowMillis - lastWindAlertMillis) >= cooldownMillis
+
+        val allowDust = dustTriggered && dustCooldownOk && (!inQuietHours || isSevereDust)
+        val allowRain = rainTriggered && rainCooldownOk && (!inQuietHours || isThunderstorm)
+        val allowHeat = heatTriggered && heatCooldownOk && !inQuietHours
+        val allowUv = uvTriggered && uvCooldownOk && !inQuietHours
+        val allowWind = windTriggered && windCooldownOk && !inQuietHours
 
         return WeatherAlertTrigger(
-            shouldNotifyDust = pm10 > ALERT_PM10_THRESHOLD && dustCooldownOk,
-            shouldNotifyRain = peakRain > ALERT_RAIN_PROB_THRESHOLD && rainCooldownOk,
-            peakPm10 = pm10,
+            shouldNotifyDust = allowDust,
+            shouldNotifyRain = allowRain,
+            peakPm10 = peakPm10,
             peakRainProb = peakRain,
-            shouldNotifyHeat = peakFeelsLike >= ALERT_HEAT_FEELS_THRESHOLD && heatCooldownOk,
+            shouldNotifyHeat = allowHeat,
             peakFeelsLikeC = peakFeelsLike,
+            peakDust = peakDust,
+            isSevereDust = isSevereDust,
+            dustPeakTimeIso = dustPeakTimeIso,
+            isThunderstorm = isThunderstorm,
+            rainPeakTimeIso = rainPeakTimeIso,
+            heatPeakTimeIso = heatPeakTimeIso,
+            shouldNotifyUv = allowUv,
+            peakUv = peakUv,
+            uvPeakTimeIso = uvPeakTimeIso,
+            shouldNotifyWind = allowWind,
+            peakWindGustsKmh = peakWindGusts,
+            windPeakTimeIso = windPeakTimeIso,
         )
     }
 

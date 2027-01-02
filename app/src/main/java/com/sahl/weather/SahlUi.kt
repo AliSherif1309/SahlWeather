@@ -128,9 +128,76 @@ object SahlUi {
     fun setBriefingHour(c: Context, hour: Int) =
         prefs(c).edit().putInt("briefing_hour", hour.coerceIn(5, 11)).apply()
 
+    fun briefingMinute(c: Context): Int = prefs(c).getInt("briefing_minute", 0).coerceIn(0, 59)
+    fun setBriefingMinute(c: Context, minute: Int) =
+        prefs(c).edit().putInt("briefing_minute", minute.coerceIn(0, 59)).apply()
+
+    fun eveningPreviewEnabled(c: Context): Boolean = prefs(c).getBoolean("notif_evening", false)
+    fun setEveningPreviewEnabled(c: Context, enabled: Boolean) =
+        prefs(c).edit().putBoolean("notif_evening", enabled).apply()
+
+    fun eveningHour(c: Context): Int = prefs(c).getInt("evening_hour", 20).coerceIn(18, 22)
+    fun setEveningHour(c: Context, hour: Int) =
+        prefs(c).edit().putInt("evening_hour", hour.coerceIn(18, 22)).apply()
+
+    fun eveningMinute(c: Context): Int = prefs(c).getInt("evening_minute", 0).coerceIn(0, 59)
+    fun setEveningMinute(c: Context, minute: Int) =
+        prefs(c).edit().putInt("evening_minute", minute.coerceIn(0, 59)).apply()
+
     fun weatherAlertsEnabled(c: Context): Boolean = prefs(c).getBoolean("notif_alerts", false)
     fun setWeatherAlertsEnabled(c: Context, enabled: Boolean) =
         prefs(c).edit().putBoolean("notif_alerts", enabled).apply()
+
+    fun alertIntervalHours(c: Context): Int {
+        val v = prefs(c).getInt("alert_interval_hours", 2)
+        return if (v in setOf(1, 2, 3, 6)) v else 2
+    }
+
+    fun setAlertIntervalHours(c: Context, hours: Int) {
+        val safe = if (hours in setOf(1, 2, 3, 6)) hours else 2
+        prefs(c).edit().putInt("alert_interval_hours", safe).apply()
+    }
+
+    fun quietHoursEnabled(c: Context): Boolean = prefs(c).getBoolean("quiet_hours_enabled", true)
+    fun setQuietHoursEnabled(c: Context, enabled: Boolean) =
+        prefs(c).edit().putBoolean("quiet_hours_enabled", enabled).apply()
+
+    fun monitorAllCities(c: Context): Boolean = prefs(c).getBoolean("monitor_all_cities", false)
+    fun setMonitorAllCities(c: Context, enabled: Boolean) =
+        prefs(c).edit().putBoolean("monitor_all_cities", enabled).apply()
+
+    fun ongoingWeatherNotifEnabled(c: Context): Boolean = prefs(c).getBoolean("ongoing_weather_notif", false)
+    fun setOngoingWeatherNotifEnabled(c: Context, enabled: Boolean) =
+        prefs(c).edit().putBoolean("ongoing_weather_notif", enabled).apply()
+
+    // Delivery telemetry & mute state
+    fun lastBgSyncMillis(c: Context): Long = prefs(c).getLong("last_bg_sync_ms", 0L)
+    fun setLastBgSyncMillis(c: Context, ms: Long) = prefs(c).edit().putLong("last_bg_sync_ms", ms).apply()
+
+    fun lastBgSyncStatus(c: Context): String = prefs(c).getString("last_bg_sync_status", "") ?: ""
+    fun setLastBgSyncStatus(c: Context, status: String) =
+        prefs(c).edit().putString("last_bg_sync_status", status).apply()
+
+    fun lastBriefingDate(c: Context): String? = prefs(c).getString("last_briefing_date", null)
+    fun setLastBriefingDate(c: Context, dateIso: String) =
+        prefs(c).edit().putString("last_briefing_date", dateIso).apply()
+
+    fun lastEveningDate(c: Context): String? = prefs(c).getString("last_evening_date", null)
+    fun setLastEveningDate(c: Context, dateIso: String) =
+        prefs(c).edit().putString("last_evening_date", dateIso).apply()
+
+    fun nextBriefingMillis(c: Context): Long = prefs(c).getLong("next_briefing_ms", 0L)
+    fun setNextBriefingMillis(c: Context, ms: Long) = prefs(c).edit().putLong("next_briefing_ms", ms).apply()
+
+    fun nextEveningMillis(c: Context): Long = prefs(c).getLong("next_evening_ms", 0L)
+    fun setNextEveningMillis(c: Context, ms: Long) = prefs(c).edit().putLong("next_evening_ms", ms).apply()
+
+    fun nextAlertCheckMillis(c: Context): Long = prefs(c).getLong("next_alert_check_ms", 0L)
+    fun setNextAlertCheckMillis(c: Context, ms: Long) = prefs(c).edit().putLong("next_alert_check_ms", ms).apply()
+
+    fun mutedAlertUntil(c: Context, type: String): Long = prefs(c).getLong("muted_until_$type", 0L)
+    fun setMutedAlertUntil(c: Context, type: String, untilMs: Long) =
+        prefs(c).edit().putLong("muted_until_$type", untilMs).apply()
 
     fun localize(base: Context): Context {
         val lang = langPref(base)

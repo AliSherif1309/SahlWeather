@@ -528,4 +528,122 @@ class SahlWeatherTest {
         val heatCooled = WeatherAstronomy.evaluateAlertTriggers(wx, 10_000_000L, 0L, 0L, lastHeatAlertMillis = 9_990_000L)
         assertFalse(heatCooled.shouldNotifyHeat)
     }
+
+    @Test
+    fun schedulingHelpersAndQuietHours() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val base = java.util.Calendar.getInstance(utc).apply {
+            set(2026, java.util.Calendar.JUNE, 20, 6, 30, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        // Same-day future (07:00)
+        val sameDay = WeatherAstronomy.computeNextDailyTriggerMillis(base, 7, 0, utc)
+        assertEquals(base + 30L * 60L * 1000L, sameDay)
+
+        // Half-hour precision (07:30)
+        val halfHour = WeatherAstronomy.computeNextDailyTriggerMillis(base, 7, 30, utc)
+        assertEquals(base + 60L * 60L * 1000L, halfHour)
+
+        // Past-time -> next day (06:00)
+        val nextDay = WeatherAstronomy.computeNextDailyTriggerMillis(base, 6, 0, utc)
+        assertEquals(base + (23L * 60L + 30L) * 60L * 1000L, nextDay)
+
+        // 30s grace boundary (at 06:29:40 targeting 06:30:00 -> only 20s away -> advances to tomorrow)
+        val withinGrace = base - 20_000L
+        val graceTrigger = WeatherAstronomy.computeNextDailyTriggerMillis(withinGrace, 6, 30, utc)
+        assertEquals(base + 24L * 60L * 60L * 1000L, graceTrigger)
+
+        // Catch-up checks
+        val at0800 = base + 90L * 60L * 1000L
+        assertTrue(WeatherAstronomy.shouldCatchUpDailyBriefing(at0800, 7, 0, null, "2026-06-20", 240, utc))
+        assertFalse(WeatherAstronomy.shouldCatchUpDailyBriefing(at0800, 7, 0, "2026-06-20", "2026-06-20", 240, utc))
+        assertFalse(WeatherAstronomy.shouldCatchUpDailyBriefing(base, 7, 0, null, "2026-06-20", 240, utc))
+        val tooLate = base + 6L * 60L * 60L * 1000L
+        assertFalse(WeatherAstronomy.shouldCatchUpDailyBriefing(tooLate, 7, 0, null, "2026-06-20", 240, utc))
+
+        // Quiet hours (23:00 .. 06:00)
+        assertTrue(WeatherAstronomy.isInQuietHours(23))
+        assertTrue(WeatherAstronomy.isInQuietHours(0))
+        assertTrue(WeatherAstronomy.isInQuietHours(2))
+        assertTrue(WeatherAstronomy.isInQuietHours(5))
+        assertFalse(WeatherAstronomy.isInQuietHours(6))
+        assertFalse(WeatherAstronomy.isInQuietHours(14))
+        assertFalse(WeatherAstronomy.isInQuietHours(22))
+
+        // Tomorrow delta
+        val days = listOf(
+            DailyForecast("2026-06-20", 0, 42.0, 28.0, 0, "05:00", "19:00"),
+            DailyForecast("2026-06-21", 0, 39.5, 27.0, 0, "05:00", "19:00"),
+        )
+        assertEquals(-2.5, WeatherAstronomy.computeTomorrowDeltaC(days)!!, 0.01)
+        assertNull(WeatherAstronomy.computeTomorrowDeltaC(days.take(1)))
+    }
+
+    @Test
+    fun expandedAlertTriggersDustStormUvWindAndQuietHours() {
+        val wx = CityWeather(
+            cityId = "riyadh",
+            fetchedAtMillis = 1000L,
+            timezone = "Asia/Riyadh",
+            current = CurrentWeather(
+                tempC = 34.0, feelsLikeC = 45.0, humidityPercent = 20, windSpeedKmh = 25.0,
+                windDirectionDeg = 315, weatherCode = 0, isDay = true, uvIndex = 9.0,
+                visibilityMeters = 5000.0, sunriseIso = "2026-06-20T05:00", sunsetIso = "2026-06-20T19:00",
+                todayHighC = 40.0, todayLowC = 28.0, timeIso = "2026-06-20T12:00", windGustsKmh = 35.0,
+            ),
+            hourly = listOf(
+                HourlyForecast("2026-06-20T12:00", 34.0, 0, true, 10, uvIndex = 9.0, windGustsKmh = 40.0),
+                HourlyForecast("2026-06-20T13:00", 35.0, 95, true, 25, uvIndex = 11.2, windGustsKmh = 62.0),
+            ),
+            daily = listOf(DailyForecast("2026-06-20", 0, 40.0, 28.0, 20, "05:00", "19:00")),
+            airQuality = AirQuality(
+                europeanAqi = 80, usAqi = 150, pm10 = 100.0, pm25 = 40.0, dust = 135.0,
+                hourly = listOf(
+                    HourlyAirQuality("2026-06-20T12:00", 150, 100.0, 40.0, 135.0),
+                    HourlyAirQuality("2026-06-20T14:00", 220, 260.0, 70.0, 320.0),
+                ),
+            ),
+        )
+        val now = 20_000_000L
+
+        // Active daytime: all 5 trigger
+        val day = WeatherAstronomy.evaluateAlertTriggers(wx, now, 0L, 0L, inQuietHours = false)
+        assertTrue(day.shouldNotifyDust)
+        assertTrue(day.isSevereDust)
+        assertEquals("2026-06-20T14:00", day.dustPeakTimeIso)
+        assertTrue(day.shouldNotifyRain)
+        assertTrue(day.isThunderstorm)
+        assertEquals("2026-06-20T13:00", day.rainPeakTimeIso)
+        assertTrue(day.shouldNotifyHeat)
+        assertTrue(day.shouldNotifyUv)
+        assertEquals("2026-06-20T13:00", day.uvPeakTimeIso)
+        assertTrue(day.shouldNotifyWind)
+        assertEquals("2026-06-20T13:00", day.windPeakTimeIso)
+
+        // Quiet hours: severe dust and thunderstorm bypass, heat/UV/wind suppressed
+        val quiet = WeatherAstronomy.evaluateAlertTriggers(wx, now, 0L, 0L, inQuietHours = true)
+        assertTrue(quiet.shouldNotifyDust)
+        assertTrue(quiet.shouldNotifyRain)
+        assertFalse(quiet.shouldNotifyHeat)
+        assertFalse(quiet.shouldNotifyUv)
+        assertFalse(quiet.shouldNotifyWind)
+
+        // Non-severe dust + non-storm rain during quiet hours -> suppressed
+        val mildWx = wx.copy(
+            hourly = listOf(HourlyForecast("2026-06-20T13:00", 35.0, 61, true, 70)),
+            airQuality = AirQuality(70, 120, 160.0, 35.0, 140.0),
+        )
+        val mildQuiet = WeatherAstronomy.evaluateAlertTriggers(mildWx, now, 0L, 0L, inQuietHours = true)
+        assertFalse(mildQuiet.shouldNotifyDust)
+        assertFalse(mildQuiet.shouldNotifyRain)
+
+        // Independent cooldowns for UV and Wind
+        val cooledUvWind = WeatherAstronomy.evaluateAlertTriggers(
+            wx, now, 0L, 0L, lastUvAlertMillis = now - 60_000L, lastWindAlertMillis = now - 60_000L,
+        )
+        assertFalse(cooledUvWind.shouldNotifyUv)
+        assertFalse(cooledUvWind.shouldNotifyWind)
+        assertTrue(cooledUvWind.shouldNotifyHeat)
+    }
 }
